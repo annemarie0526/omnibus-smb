@@ -1,0 +1,146 @@
+import Foundation
+import SwiftData
+
+// Schema rules — every model follows CloudKit's requirements so sync (M3) can be turned on
+// without a data migration:
+// • every stored property has a default value or is optional
+// • every relationship (including to-many) is optional
+// • no unique constraints and no `.deny` delete rules
+// CloudKit schemas are additive-only once promoted to production: never rename or retype a
+// stored property — add a new one instead. See Docs/Architecture.md.
+
+/// A production. Every other record belongs to exactly one show, and deleting a show
+/// cascades to all of them (F-013).
+@Model final class Show {
+    var name: String = ""
+    var company: String = ""
+    var venue: String = ""
+    var createdAt: Date = Date.now
+    /// When the show was moved to Trash; `nil` for active shows. See `Trash`.
+    var deletedAt: Date?
+
+    @Relationship(deleteRule: .cascade, inverse: \Script.show) var scripts: [Script]? = []
+    @Relationship(deleteRule: .cascade, inverse: \Cue.show) var cues: [Cue]? = []
+    @Relationship(deleteRule: .cascade, inverse: \FrenchScene.show) var frenchScenes: [FrenchScene]? = []
+
+    init(name: String) { self.name = name }
+}
+
+/// An imported script PDF. The PDF bytes are stored untouched; annotations live in their own
+/// records and are drawn as an overlay (brief §10, "ink is never flattened").
+/// Modelled as to-many from `Show` so script revisions can be kept later without a schema change.
+@Model final class Script {
+    var fileName: String = ""
+    @Attribute(.externalStorage) var pdfData: Data = Data()
+    var pageCount: Int = 0
+    /// Number of PDF pages before script page 1 (title page, cast list…). See `PageNumbering`.
+    var pageOffset: Int = 0
+    var importedAt: Date = Date.now
+    var show: Show?
+
+    init(fileName: String, pdfData: Data, pageCount: Int, pageOffset: Int = 0) {
+        self.fileName = fileName
+        self.pdfData = pdfData
+        self.pageCount = pageCount
+        self.pageOffset = pageOffset
+    }
+}
+
+/// A called cue: a standby point and a GO point in the script.
+@Model final class Cue {
+    var number: String = ""
+    /// Raw value of `CueType`, stored as a string so a type added in a later app version
+    /// reads as `.other` on older versions instead of failing to decode.
+    var typeRaw: String = CueType.lights.rawValue
+    var standby = ScriptLocation()
+    var go = ScriptLocation()
+    var show: Show?
+
+    var type: CueType {
+        get { CueType(rawValue: typeRaw) ?? .other }
+        set { typeRaw = newValue.rawValue }
+    }
+
+    init(number: String, type: CueType, standby: ScriptLocation, go: ScriptLocation) {
+        self.number = number
+        self.typeRaw = type.rawValue
+        self.standby = standby
+        self.go = go
+    }
+}
+
+/// The start of a French scene. A scene runs until the next one starts, so a page can hold
+/// more than one.
+@Model final class FrenchScene {
+    var number: String = ""
+    var start = ScriptLocation()
+    var show: Show?
+
+    init(number: String, start: ScriptLocation) {
+        self.number = number
+        self.start = start
+    }
+}
+
+/// Departments a cue can belong to. Raw values are persisted — never change them.
+nonisolated enum CueType: String, CaseIterable, Identifiable, Sendable {
+    case lights = "LX", sound = "SQ", fly = "FLY", deck = "DECK", projection = "PROJ", spot = "SPOT", other = "OTHER"
+
+    var id: Self { self }
+    var name: String {
+        switch self {
+        case .lights: "Lights"
+        case .sound: "Sound"
+        case .fly: "Fly"
+        case .deck: "Deck"
+        case .projection: "Projection"
+        case .spot: "Spot"
+        case .other: "Other"
+        }
+    }
+}
+
+/// A point in the script. Used by cues, French scenes, and (later) blocking and line notes.
+nonisolated struct ScriptLocation: Codable, Hashable, Comparable, Sendable {
+    /// Zero-based PDF page index (not the script page number — see `PageNumbering`).
+    var pageIndex = 0
+    /// Position on the displayed page, 0–1 from the left edge.
+    var x = 0.0
+    /// Position on the displayed page, 0–1 from the top edge.
+    var y = 0.0
+    /// The line of script text at this point. `nil` on image-only pages until OCR (v2).
+    var lineText: String?
+
+    /// Script reading order: page, then top to bottom, then left to right.
+    static func < (a: Self, b: Self) -> Bool {
+        (a.pageIndex, a.y, a.x) < (b.pageIndex, b.y, b.x)
+    }
+}
+
+extension Show {
+    /// The script in use: the most recent import.
+    var currentScript: Script? { scripts?.max { $0.importedAt < $1.importedAt } }
+
+    /// Cues in calling order (by GO position).
+    var sortedCues: [Cue] { (cues ?? []).sorted { $0.go < $1.go } }
+
+    var sortedFrenchScenes: [FrenchScene] { (frenchScenes ?? []).sorted { $0.start < $1.start } }
+
+    /// French scenes to show for a page: the one still running at the top of the page,
+    /// followed by any that start on it.
+    func frenchScenes(onPage index: Int) -> [FrenchScene] {
+        let sorted = sortedFrenchScenes
+        let carried = sorted.last { $0.start.pageIndex < index }
+        return (carried.map { [$0] } ?? []) + sorted.filter { $0.start.pageIndex == index }
+    }
+
+    /// Replaces the script with a newly imported PDF. The old page offset is kept as a starting
+    /// guess. Cues and French scenes keep their saved positions.
+    func replaceScript(data: Data, fileName: String, pageCount: Int, in context: ModelContext) {
+        let offset = min(currentScript?.pageOffset ?? 0, pageCount - 1)
+        for old in scripts ?? [] { context.delete(old) }
+        let script = Script(fileName: fileName, pdfData: data, pageCount: pageCount, pageOffset: offset)
+        context.insert(script)
+        script.show = self
+    }
+}

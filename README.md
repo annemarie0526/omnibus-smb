@@ -1,21 +1,45 @@
-# Omnibus Stage Management Binder
+# Show Management Binder
 
-A native iPad and Mac app that replaces the physical prompt book: script, blocking, cue calls, tracking paperwork, and contacts in one offline-first binder a stage manager can actually call a show from.
+A native iPad and Mac prompt book for stage managers: script, cues, and show paperwork in one offline-first binder. The product spec is the design brief, *Design Brief – Prompt Book Software* (kept in Obsidian).
 
-## Status
+- **Platforms:** iPad and Mac (native SwiftUI). iOS / macOS 27.2 minimum. iPhone may come later as a reduced version; Vision Pro isn't planned.
+- **Storage:** SwiftData, local only for now. CloudKit sync arrives in M3.
+- **Dependencies:** none outside Apple's SDK.
 
-- Design brief: **complete** (15 sections) - authoritative copy lives in the owner's Obsidian vault and in `docs/design-brief.md` once committed
-- Code: not started. Next step is the project scaffold (M1).
-- Target production: The Miser, March 17-27, 2027
+## Status: M1 Foundation (in review)
 
-## How this is built
+| Feature | State |
+|---|---|
+| Create shows, move to Trash, restore, empty Trash, auto-delete after 90 days | Done |
+| PDF script import, with a specific error for password-protected files | Done |
+| Script page numbers via a user-entered page offset | Done |
+| Script viewer: page navigation, pinch to zoom, French scene overlay | Done |
+| Cues (number, type, standby point, GO point) placed by tapping the script | Done |
+| Cue list and French scene list, as separate views | Done |
+| Calling view: forced dark, inverted page, large bottom buttons, screen stays awake | Done |
 
-- Primary developer: an AI coding agent (Claude Code) working from the design brief
-- Product owner / project manager: AnneMarie Giannandrea (not a developer - decisions get explained in plain language)
-- Work is tracked as GitHub issues, milestone by milestone (M1-M4)
+## Using it
 
-## Stack
+1. Click **+** in the sidebar to create a show, then name it under **Show Info**.
+2. Import the script PDF. In **Show Info**, set the page offset (for example, offset 2 means PDF page 3 is script page 1).
+3. In **Script**, use **+ ▸ Cue**: tap the standby point, then the GO point, then enter the number and type. Use **+ ▸ French Scene Start** to mark where each French scene begins.
+4. Press **Call Show** (▶) to open the calling view.
 
-SwiftUI + MVVM, iOS 17 / macOS 14 minimum, SwiftData + CloudKit, PDFKit, PencilKit, no third-party SDKs.
+## Project layout
 
-See `docs/design-brief.md` for the full spec, and CLAUDE.md for the agent's working instructions.
+```
+Stage Management Binder/
+  ShowStore/     SwiftData models, trash rules. No UI.
+  ScriptEngine/  PDF import/validation, page numbering, page geometry, rendering. No UI.
+  AppUI/         SwiftUI views.
+ShowBinderTests/ Swift Testing unit tests.
+Docs/            Architecture and decision log.
+```
+
+See [Docs/Architecture.md](Docs/Architecture.md) and [Docs/Decisions.md](Docs/Decisions.md).
+
+## Testing
+
+Run the **ShowBinderTests** scheme (⌘U). The tests cover script import, including password-protected PDFs, page numbering, page rotation geometry, line detection, trash retention and cascade deletes, script replacement, French scene resolution, cue ordering, and persistence round trips.
+
+Apple Pencil, the calling view in the dark, and full-show battery use need testing on a real device (brief §13).

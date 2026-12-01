@@ -1,0 +1,180 @@
+import Testing
+import Foundation
+import CoreText
+import PDFKit
+import SwiftData
+@testable import ShowBinder
+
+/// Builds a one-page US Letter PDF with one line of 12 pt text every 20 pt, starting at baseline
+/// y = 720. Pass `password` to produce a locked PDF.
+func makePDF(lines: [String], password: String? = nil) throws -> Data {
+    let data = NSMutableData()
+    var box = CGRect(x: 0, y: 0, width: 612, height: 792)
+    let info = password.map { [kCGPDFContextUserPassword: $0, kCGPDFContextOwnerPassword: $0] as CFDictionary }
+    let consumer = try #require(CGDataConsumer(data: data))
+    let context = try #require(CGContext(consumer: consumer, mediaBox: &box, info))
+    context.beginPDFPage(nil)
+    let font = CTFontCreateWithName("Helvetica" as CFString, 12, nil)
+    for (i, line) in lines.enumerated() {
+        context.textPosition = CGPoint(x: 72, y: 720 - CGFloat(i) * 20)
+        CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: line, attributes: [.font: font])), context)
+    }
+    context.endPDFPage()
+    context.closePDF()
+    return data as Data
+}
+
+@MainActor @Suite struct ScriptImportTests {
+    @Test func acceptsTextPDF() throws {
+        let document = try ScriptImporter.validate(makePDF(lines: ["VALERE Elise, my darling."]))
+        #expect(document.pageCount == 1)
+    }
+
+    @Test func rejectsPasswordProtectedPDFWithSpecificError() throws {
+        let locked = try makePDF(lines: ["Secret"], password: "pw")
+        #expect(throws: ScriptImportError.passwordProtected) { try ScriptImporter.validate(locked) }
+        #expect(ScriptImportError.passwordProtected.errorDescription == "This script is password-protected.")
+    }
+
+    @Test func rejectsNonPDF() {
+        #expect(throws: ScriptImportError.unreadable) { try ScriptImporter.validate(Data("not a pdf".utf8)) }
+        #expect(throws: ScriptImportError.unreadable) { try ScriptImporter.validate(Data()) }
+    }
+
+    @Test(arguments: [(0, 2, "PDF p. 1"), (1, 2, "PDF p. 2"), (2, 2, "p. 1"), (51, 2, "p. 50"), (0, 0, "p. 1")])
+    func pageLabels(index: Int, offset: Int, label: String) {
+        #expect(PageNumbering.label(pdfIndex: index, offset: offset) == label)
+    }
+}
+
+@MainActor @Suite struct PageGeometryTests {
+    let box = CGRect(x: 0, y: 0, width: 600, height: 800)
+
+    /// Display top-left must map to the page corner that rotation moves to the top-left.
+    @Test(arguments: [(0, CGPoint(x: 0, y: 800)), (90, CGPoint(x: 0, y: 0)), (180, CGPoint(x: 600, y: 0)), (270, CGPoint(x: 600, y: 800))])
+    func topLeftCorner(rotation: Int, expected: CGPoint) {
+        #expect(PageGeometry.pagePoint(normalized: .zero, box: box, rotation: rotation) == expected)
+    }
+
+    @Test func centerIsRotationInvariant() {
+        for rotation in [0, 90, 180, 270] {
+            #expect(PageGeometry.pagePoint(normalized: CGPoint(x: 0.5, y: 0.5), box: box, rotation: rotation) == CGPoint(x: 300, y: 400))
+        }
+    }
+
+    @Test func findsLineTextAtAndNearTap() throws {
+        let page = try #require(PDFDocument(data: makePDF(lines: ["VALERE Elise, my darling.", "ELISE I sigh because I'm afraid."]))?.page(at: 0))
+        #expect(PageGeometry.lineText(at: CGPoint(x: 100, y: 724), on: page) == "VALERE Elise, my darling.")
+        #expect(PageGeometry.lineText(at: CGPoint(x: 100, y: 704), on: page) == "ELISE I sigh because I'm afraid.")
+        #expect(PageGeometry.lineText(at: CGPoint(x: 100, y: 300), on: page) == nil)
+    }
+
+    @Test func locationClampsAndRecordsLine() throws {
+        let page = try #require(PDFDocument(data: makePDF(lines: ["HARPAGON Thief!"]))?.page(at: 0))
+        let location = PageGeometry.location(normalized: CGPoint(x: 1.5, y: (792 - 724) / 792.0), on: page, pageIndex: 3)
+        #expect(location.x == 1 && location.pageIndex == 3)
+        // Lines are matched across the full page width, so a margin tap still finds its line.
+        #expect(location.lineText == "HARPAGON Thief!")
+    }
+
+    /// Regression: `selectionForLine(at:)` snapped to lines 100+ pt away on the real Miser script.
+    @Test func doesNotSnapToDistantLine() throws {
+        let page = try #require(PDFDocument(data: makePDF(lines: ["Only line"]))?.page(at: 0))
+        #expect(PageGeometry.lineText(at: CGPoint(x: 100, y: 760), on: page) == nil)
+    }
+}
+
+@MainActor @Suite struct ShowStoreTests {
+    let container: ModelContainer
+    var context: ModelContext { container.mainContext }
+
+    init() throws { container = try ShowStore.makeContainer(inMemory: true) }
+
+    /// A show with a script, one cue, and one French scene.
+    func makeShow(named name: String = "The Miser") throws -> Show {
+        let show = Show(name: name)
+        context.insert(show)
+        show.replaceScript(data: try makePDF(lines: ["Line"]), fileName: "miser.pdf", pageCount: 52, in: context)
+        let cue = Cue(number: "1", type: .lights, standby: ScriptLocation(pageIndex: 2, y: 0.1), go: ScriptLocation(pageIndex: 2, y: 0.3))
+        let scene = FrenchScene(number: "1", start: ScriptLocation(pageIndex: 2))
+        context.insert(cue); context.insert(scene)
+        cue.show = show; scene.show = show
+        try context.save()
+        return show
+    }
+
+    func count<T: PersistentModel>(_ type: T.Type) throws -> Int { try context.fetchCount(FetchDescriptor<T>()) }
+
+    @Test func locationsSurviveSaveAndRefetch() throws {
+        _ = try makeShow()
+        let fresh = ModelContext(container)
+        let cue = try #require(try fresh.fetch(FetchDescriptor<Cue>()).first)
+        #expect(cue.go == ScriptLocation(pageIndex: 2, y: 0.3))
+        #expect(cue.type == .lights)
+    }
+
+    @Test func unknownCueTypeReadsAsOther() throws {
+        let cue = Cue(number: "9", type: .sound, standby: .init(), go: .init())
+        cue.typeRaw = "PYRO"
+        #expect(cue.type == .other)
+    }
+
+    @Test func trashKeepsShowFor90DaysThenPurges() throws {
+        let show = try makeShow()
+        let trashedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        Trash.move(show, now: trashedAt)
+        let day: TimeInterval = 86_400
+        try Trash.purgeExpired(in: context, now: trashedAt + 89 * day)
+        #expect(try count(Show.self) == 1)
+        try Trash.purgeExpired(in: context, now: trashedAt + 91 * day)
+        #expect(try count(Show.self) == 0)
+    }
+
+    @Test func restoreClearsDeletion() throws {
+        let show = try makeShow()
+        Trash.move(show)
+        Trash.restore(show)
+        try Trash.empty(in: context)
+        #expect(try count(Show.self) == 1)
+    }
+
+    @Test func emptyTrashDeletesOnlyTrashedShowsAndEverythingTheyOwn() throws {
+        let trashed = try makeShow(named: "Old Show")
+        _ = try makeShow(named: "Current Show")
+        Trash.move(trashed)
+        try Trash.empty(in: context)
+        #expect(try context.fetch(FetchDescriptor<Show>()).map(\.name) == ["Current Show"])
+        #expect(try count(Script.self) == 1)
+        #expect(try count(Cue.self) == 1)
+        #expect(try count(FrenchScene.self) == 1)
+    }
+
+    @Test func replacingScriptKeepsOneScriptAndOffset() throws {
+        let show = try makeShow()
+        show.currentScript?.pageOffset = 2
+        show.replaceScript(data: try makePDF(lines: ["Rev 2"]), fileName: "miser-rev2.pdf", pageCount: 50, in: context)
+        try context.save()
+        #expect(try count(Script.self) == 1)
+        #expect(show.currentScript?.fileName == "miser-rev2.pdf")
+        #expect(show.currentScript?.pageOffset == 2)
+    }
+
+    @Test func frenchScenesOnPageIncludeCarriedAndStarting() throws {
+        let show = try makeShow() // FS 1 starts on PDF page index 2
+        for (number, page, y) in [("2", 4, 0.5), ("3", 4, 0.8)] {
+            let scene = FrenchScene(number: number, start: ScriptLocation(pageIndex: page, y: y))
+            context.insert(scene); scene.show = show
+        }
+        #expect(show.frenchScenes(onPage: 1).map(\.number) == [])
+        #expect(show.frenchScenes(onPage: 3).map(\.number) == ["1"])
+        #expect(show.frenchScenes(onPage: 4).map(\.number) == ["1", "2", "3"])
+        #expect(show.frenchScenes(onPage: 5).map(\.number) == ["3"])
+    }
+
+    @Test func cuesSortByGoPosition() throws {
+        let show = try makeShow()
+        let early = Cue(number: "0.5", type: .sound, standby: ScriptLocation(pageIndex: 1), go: ScriptLocation(pageIndex: 2, y: 0.05))
+        context.insert(early); early.show = show
+        #expect(show.sortedCues.map(\.number) == ["0.5", "1"])
+    }
+}

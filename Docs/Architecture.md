@@ -1,0 +1,56 @@
+# Architecture
+
+The layers follow the brief (§10). Each layer may use the ones listed before it, never the ones after:
+
+1. **ShowStore** (`Stage Management Binder/ShowStore`): SwiftData models and data rules. No UI.
+2. **ScriptEngine** (`Stage Management Binder/ScriptEngine`): PDF validation, page numbering, coordinate mapping, line detection, rendering. No UI.
+3. **ReportsEngine**: not started (M2).
+4. **AppUI** (`Stage Management Binder/AppUI`): SwiftUI views.
+
+All three are folders in one app target for now. If they ever need stricter boundaries, they can become local Swift packages without code changes.
+
+## Data model (M1)
+
+| Model | Purpose | Key fields |
+|---|---|---|
+| `Show` | One production; owns everything else | name, company, venue, createdAt, deletedAt |
+| `Script` | Imported PDF, stored unmodified | fileName, pdfData (external storage), pageCount, pageOffset, importedAt |
+| `Cue` | A called cue | number, typeRaw → `CueType`, standby, go |
+| `FrenchScene` | Start of a French scene | number, start |
+| `ScriptLocation` (struct) | A point in the script | pageIndex, x, y (0–1), lineText |
+
+- Every relationship from `Show` uses **cascade** delete, so deleting a show removes all of its data (F-013).
+- `Show.scripts` is to-many so script revisions can be kept later. Today, importing a new script replaces the old one, and `currentScript` returns the newest.
+- Model fields not listed above from brief §9 will be added in the milestone that needs them. Adding fields is always safe under CloudKit's rules.
+
+### CloudKit compatibility rules (must hold from day one)
+
+SwiftData + CloudKit requires these, and the CloudKit schema can only grow once it's promoted:
+
+- Every stored property has a default value or is optional.
+- Every relationship is optional, including to-many (`[Cue]? = []`).
+- No `@Attribute(.unique)` and no `.deny` delete rules.
+- **Never rename or change the type of a stored property.** Add a new one instead.
+- Enums are stored as raw strings (`Cue.typeRaw`), so a value added later reads as `.other` on older app versions instead of failing to load.
+
+## Script pages and locations
+
+- **The PDF is never modified.** Cues and scenes are separate records, drawn as an overlay on top of the page image (`ScriptPageView`).
+- **Locations are normalized** (0–1, origin at the top-left of the page as displayed). That keeps them correct at any zoom or screen size, on iPad and Mac alike. `PageGeometry.pagePoint` converts to PDF page space and handles rotations of 0/90/180/270°.
+- **Line text:** when a location is saved, the closest line of PDF text within ±12 pt is stored in `lineText`. Image-only (scanned) pages store `nil` until OCR (v2) can fill it in.
+- **Page numbers:** `PageNumbering` computes script page = PDF page − offset. Pages before script page 1 show as "PDF p. N".
+- **Rendering:** the current page is rendered to an image about 2048 px wide. A thumbnail cache and prefetching are planned if large scanned scripts turn out slow (risk R5).
+
+## Calling view
+
+Opens full screen on iPad (a large sheet on Mac). Dark mode is forced, page colors are inverted so there's no white page, and markers use larger type. Every control is in one bottom row of buttons at least 64 pt tall. There are no swipe or pinch gestures. Exiting asks for confirmation. The iPad screen stays awake while the view is open.
+
+## Trash
+
+`Trash.move` sets `deletedAt`. At every launch, `Trash.purgeExpired` permanently deletes shows trashed 90 or more days ago. `Trash.empty` does the same immediately, after a confirmation.
+
+## Security notes
+
+- The data store uses the system's standard file protection, which is encrypted at rest (owner decision, Q14).
+- The app is sandboxed with read-only access to files the user chooses. Imports read the chosen file once and keep a copy; the original is never written to.
+- Medical notes (M2) will be visible to the PSM only (owner decision, Q13).

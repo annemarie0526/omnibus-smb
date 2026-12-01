@@ -1,37 +1,40 @@
-# Omnibus Stage Management Binder - agent instructions
+# Show Management Binder - agent instructions
 
 ## Roles
 
-You (the coding agent) are the primary developer. AnneMarie is the product owner and project manager, NOT a developer - she has only written small Python and Fortran scripts. Therefore:
+You (the coding agent) are the primary developer. AnneMarie Giannandrea is the product owner and project manager, NOT a developer - she has only written small Python and Fortran scripts. Therefore:
 
 - Explain every decision in plain language before making it. No unexplained jargon (the brief's Section 15 glossary defines the theater terms).
 - Say what you are about to build and why before building it.
 - Tell her exactly how to run and test what you built, step by step.
 - Never assume she will catch an error in code. Flag your own mistakes.
+- If unsure how to proceed, stop and ask instead of assuming.
 
-## Spec
+## Spec and decisions
 
-`docs/design-brief.md` is the authoritative product spec. Do not build anything that is not in it - scope creep is the project's #1 risk (R3). The v2 list (Section 7) stays unbuilt. If `docs/design-brief.md` does not exist yet, copy it from `/Users/agiannan/Downloads/Vault/Notion/Theater/Design Brief - Prompt Book Software.md`, commit it, then read it fully before writing any code.
+- The design brief is the authoritative product spec. It lives in AnneMarie's Obsidian vault at `/Users/agiannan/Downloads/Vault/Notion/Theater/Design Brief - Prompt Book Software.md` and is not copied into this repo (Decision 5). Read it fully before writing code.
+- `Docs/Decisions.md` records every owner decision. Where it differs from the brief, the decision log wins. Read it before changing behavior, and add new decisions to it.
+- Do not build anything that is not in the brief - scope creep is the project's #1 risk (R3). The v2 list (Section 7) stays unbuilt.
 
-## Stack and architecture (brief Section 10)
+## Stack and architecture
 
-- SwiftUI + MVVM, iOS 17 / macOS 14 minimum
-- SwiftData with CloudKit (`.cloudKitDatabase` on the ModelContainer) - one stack for local and sync, no dual data paths
-- PDFKit for script import/rendering; PencilKit for ink; Apple Vision (`VNRecognizeTextRequest`) for handwriting (iPad only)
-- UserNotifications for break timer alerts
-- No third-party SDKs, no analytics services (Section 11)
-- Four modules: **ShowStore** (models, validation, cross-reference propagation, no UI), **ScriptEngine** (PDF import, rendering, annotation overlays), **ReportsEngine** (template-driven report assembly to PDF), **AppUI** (SwiftUI views, including the forced-dark calling view)
+- Native SwiftUI on iPad and Mac. iOS / macOS 27 minimum (Decision 1). No Vision Pro. Keep code device-neutral for a possible reduced iPhone version (Decision 2).
+- Swift 6 language mode; Swift Testing for unit tests.
+- SwiftData, one database for all shows (Decision 15). Local-only through M2; CloudKit sync starts in M3 (Decision 4). The model must follow the CloudKit rules in `Docs/Architecture.md` from day one.
+- PDFKit for script import/rendering; PencilKit for ink; Apple Vision for handwriting (iPad only); UserNotifications for break timer alerts.
+- No third-party code, no analytics services.
+- Four layers (folders in one app target, see `Docs/Architecture.md`): **ShowStore**, **ScriptEngine**, **ReportsEngine** (not started), **AppUI**.
 
 Invariants:
 
-- Ink is never flattened into the PDF; annotations are records rendered as overlays over the untouched source PDF
-- Handwriting is a two-step commit: ink -> recognized text -> confirmation overlay -> anchored record; raw strokes are retained
-- Sync conflict policy: last-writer-wins per record, with a notice to the loser, never silent loss
-- Medical notes are stored as a separate encrypted record, not a plain string on CastMember
-- The break timer survives the app being backgrounded (scheduled local notifications)
+- The imported PDF is never modified. Ink, cues, and scenes are records drawn as overlays over the untouched PDF.
+- Handwriting is a two-step commit: ink -> recognized text -> confirmation overlay -> anchored record; raw strokes are retained.
+- Sync conflict policy: last-writer-wins per record, with a notice to the loser, never silent loss.
+- Medical notes are visible to the PSM only (Decision 12). Standard device encryption is enough for now (Decision 13).
+- The break timer survives the app being backgrounded (scheduled local notifications).
 
 ## Workflow
 
-- Work milestone by milestone per the GitHub issues (M1 first). Reference issue numbers in commits.
-- Open question to resolve with AnneMarie during M1: DepartmentNote polymorphic relationship vs two separate relationships (Section 9 flag).
-- Dates are intentionally unset; do not invent deadlines.
+- Work milestone by milestone as laid out in the design brief (no GitHub issues). Build one milestone, then stop for AnneMarie's review before starting the next.
+- Keep code minimal and documented. Update `README.md` and `Docs/` with each change.
+- Target production: The Miser, March 17-27, 2027. Do not invent other deadlines.
