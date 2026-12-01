@@ -11,7 +11,7 @@
     ],
   },
   "files": [
-    { "kind": "folder", "path": "Stage Management Binder", "target-membership": [ "MyApp" ] },
+    { "kind": "folder", "path": "Stage Management Binder", "target-membership": [ "Omnibus SM App" ] },
     { "kind": "folder", "path": "ShowBinderTests", "target-membership": [ "ShowBinderTests" ] },
     {
       "kind": "group",
@@ -24,7 +24,7 @@
   ],
   "targets": [
     {
-      "name": "MyApp",
+      "name": "Omnibus SM App",
       "id": "000000000000000100000000",
       "product": "Products/ShowBinder.app",
       "product-type": "application",
@@ -72,9 +72,9 @@
       "id": "423FD02D30BF7B84008D8136",
       "product": "Products/ShowBinderTests.xctest",
       "product-type": "bundle.unit-test",
-      "test-host-target": "MyApp",
+      "test-host-target": "Omnibus SM App",
       "dependencies": [
-        "MyApp",
+        "Omnibus SM App",
       ],
       "build-phases": [
         "compile-sources",
