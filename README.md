@@ -18,7 +18,8 @@ A native iPad and Mac prompt book for stage managers: script, cues, and show pap
 | Cue list and French scene list, as separate views | Done |
 | Calling view: forced dark, inverted page, large bottom buttons, screen stays awake | Done |
 | M2 step 1: act/scene list, props, preset list (built from props), run sheet linked to props | Built, awaiting review |
-| M2 steps 2–5: contacts and distribution lists, reports, preview and send, Daily Call | Not started |
+| M2 step 2: contacts (cast, crew, design, production; medical notes hidden, PSM only) and distribution lists (To/Cc, extra addresses) | Built, awaiting review |
+| M2 steps 3–5: reports, preview and send, Daily Call | Not started |
 
 ## Using it
 
@@ -27,6 +28,7 @@ A native iPad and Mac prompt book for stage managers: script, cues, and show pap
 3. In **Script**, use **+ ▸ Cue**: tap the standby point, then the GO point, then enter the number, type, and an optional note. Use **+ ▸ French Scene Start** to mark where each French scene begins. Shortcut: right-click the page (long press on iPad) and choose **Add Cue Here** (that spot is the standby; then tap the GO) or **Add French Scene Here**.
 4. Press **Call Show** (▶) to open the calling view.
 5. Use the section menu at the top of the window to open **Scenes**, **Props**, **Preset List**, or **Run Sheet**. Add the play's scenes first (1.1, 1.2…), then props (choose each one's preset scene), then run-sheet entries (tick the props each one uses). The preset list fills itself in from the props.
+6. In **Contacts**, use **+** and pick a category to add a person. In **Distribution Lists**, create a list, then use **Add to To** / **Add to Cc** to add a whole category or one person, or type another address.
 
 ## Project layout
 
@@ -43,6 +45,6 @@ See [Docs/Architecture.md](Docs/Architecture.md) and [Docs/Decisions.md](Docs/De
 
 ## Testing
 
-Run the **ShowBinderTests** scheme (⌘U). The tests cover script import, including password-protected PDFs, page numbering, page rotation geometry, line detection, trash retention and cascade deletes, script replacement, French scene resolution, cue ordering, persistence round trips, and prop/preset/run-sheet cross-references (renames, unlinking on delete, ordering).
+Run the **ShowBinderTests** scheme (⌘U). The tests cover script import, including password-protected PDFs, page numbering, page rotation geometry, line detection, trash retention and cascade deletes, script replacement, French scene resolution, cue ordering, persistence round trips, prop/preset/run-sheet cross-references (renames, unlinking on delete, ordering), and contacts and distribution lists (To/Cc addresses, email changes, removal on delete, medical-note storage).
 
 Apple Pencil, the calling view in the dark, and full-show battery use need testing on a real device (brief §13).

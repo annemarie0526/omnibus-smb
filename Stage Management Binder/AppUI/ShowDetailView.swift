@@ -7,10 +7,12 @@ struct ShowDetailView: View {
     enum BinderSection: String {
         case script = "Script", cues = "Cues", frenchScenes = "French Scenes"
         case scenes = "Scenes", props = "Props", presets = "Preset List", runSheet = "Run Sheet"
+        case contacts = "Contacts", distribution = "Distribution Lists"
         case info = "Show Info"
 
         /// Menu groups, separated by dividers.
-        static let groups: [[Self]] = [[.script, .cues, .frenchScenes], [.scenes, .props, .presets, .runSheet], [.info]]
+        static let groups: [[Self]] = [[.script, .cues, .frenchScenes], [.scenes, .props, .presets, .runSheet],
+                                       [.contacts, .distribution], [.info]]
     }
 
     let show: Show
@@ -37,6 +39,8 @@ struct ShowDetailView: View {
             case .props: PropListView(show: show)
             case .presets: PresetListView(show: show)
             case .runSheet: RunSheetView(show: show)
+            case .contacts: ContactListView(show: show)
+            case .distribution: DistributionListsView(show: show)
             case .info: ShowInfoView(show: show)
             }
         }

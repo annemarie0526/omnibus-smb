@@ -5,7 +5,7 @@ import SwiftData
 // opens, so Cancel deletes them (same pattern as `CueEditor`).
 
 /// Sheet chrome shared by the editors below: title, Cancel (new records only), Done, and Delete (existing records only).
-private struct EditorSheet<Content: View>: View {
+struct EditorSheet<Content: View>: View {
     let title: String
     let isNew: Bool
     let canSave: Bool
@@ -35,13 +35,13 @@ private struct EditorSheet<Content: View>: View {
 }
 
 /// Which record is open in an editor sheet, and whether it was just added.
-private struct Editing<Model: PersistentModel>: Identifiable {
+struct Editing<Model: PersistentModel>: Identifiable {
     let record: Model
     let isNew: Bool
     var id: PersistentIdentifier { record.persistentModelID }
 }
 
-private func isBlank(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespaces).isEmpty }
+func isBlank(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespaces).isEmpty }
 
 // MARK: - Scenes
 
@@ -102,7 +102,7 @@ private struct SceneEditor: View {
 }
 
 /// Picker for an optional scene, used by props and run-sheet entries.
-private struct ScenePicker: View {
+struct ScenePicker: View {
     let title: String
     let scenes: [ShowScene]
     @Binding var selection: ShowScene?

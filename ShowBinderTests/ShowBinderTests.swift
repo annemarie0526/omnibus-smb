@@ -284,3 +284,96 @@ func makePDF(lines: [String], password: String? = nil) throws -> Data {
         #expect(try context.fetchCount(FetchDescriptor<RunSheetEntry>()) == 0)
     }
 }
+
+/// Contacts and distribution lists. All names and addresses are made up.
+@MainActor @Suite struct PeopleTests {
+    let container: ModelContainer
+    var context: ModelContext { container.mainContext }
+    let show: Show
+    let list: DistributionList
+
+    init() throws {
+        container = try ShowStore.makeContainer(inMemory: true)
+        show = Show(name: "Test Show")
+        list = DistributionList(name: "Full Company")
+        container.mainContext.insert(show)
+        container.mainContext.insert(list)
+        list.show = show
+    }
+
+    func contact(_ name: String, _ category: ContactCategory = .cast, email: String = "") -> Contact {
+        let contact = Contact(name: name, category: category)
+        contact.email = email
+        context.insert(contact); contact.show = show
+        return contact
+    }
+
+    @Test func listUsesContactsCurrentEmail() {
+        let ada = contact("Ada Actor", email: "ada@example.com")
+        list.add([ada], cc: false, in: context)
+        ada.email = "ada.new@example.com"
+        #expect(list.toAddresses == ["ada.new@example.com"])
+    }
+
+    @Test func splitsToAndCcAndSkipsMissingAndDuplicateAddresses() {
+        let cast = [contact("Ada Actor", email: "ada@example.com"), contact("Ben Actor")] // Ben has no email
+        let designer = contact("Dee Designer", .design, email: "dee@example.com")
+        list.add(cast, cc: false, in: context)
+        list.add([designer], cc: true, in: context)
+        let extra = Recipient(email: "ADA@example.com", isCc: true) // already on To
+        context.insert(extra); extra.list = list
+        #expect(list.toAddresses == ["ada@example.com"])
+        #expect(list.ccAddresses == ["dee@example.com"])
+    }
+
+    @Test func addingSameContactTwiceKeepsOneRecipient() {
+        let ada = contact("Ada Actor", email: "ada@example.com")
+        list.add([ada], cc: false, in: context)
+        list.add([ada], cc: true, in: context)
+        #expect(list.recipients?.count == 1)
+        #expect(list.recipients?.first?.isCc == false)
+    }
+
+    @Test func deletingContactRemovesThemFromLists() throws {
+        let ada = contact("Ada Actor", email: "ada@example.com")
+        list.add([ada], cc: false, in: context)
+        try context.save()
+        context.delete(ada)
+        try context.save()
+        #expect(list.recipients?.isEmpty == true)
+        #expect(try context.fetchCount(FetchDescriptor<Recipient>()) == 0)
+    }
+
+    @Test func medicalNoteIsSeparateAndDeletedWithContact() throws {
+        let ada = contact("Ada Actor")
+        let note = MedicalNote(text: "Peanut allergy")
+        context.insert(note); ada.medicalNote = note
+        try context.save()
+        #expect(try context.fetchCount(FetchDescriptor<MedicalNote>()) == 1)
+        context.delete(ada)
+        try context.save()
+        #expect(try context.fetchCount(FetchDescriptor<MedicalNote>()) == 0)
+    }
+
+    @Test func deletingShowDeletesPeople() throws {
+        list.add([contact("Ada Actor", email: "ada@example.com")], cc: false, in: context)
+        try context.save()
+        context.delete(show)
+        try context.save()
+        #expect(try context.fetchCount(FetchDescriptor<Contact>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<DistributionList>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<Recipient>()) == 0)
+    }
+
+    @Test func contactsGroupByCategoryInNameOrder() {
+        _ = contact("Zoe Actor"); _ = contact("Ada Actor"); _ = contact("Cal Crew", .crew)
+        #expect(show.contacts(in: .cast).map(\.name) == ["Ada Actor", "Zoe Actor"])
+        #expect(show.contacts(in: .crew).map(\.name) == ["Cal Crew"])
+    }
+
+    @Test(arguments: [("ada@example.com", true), (" ada@example.com ", true), ("ada@example", false),
+                      ("ada example.com", false), ("@example.com", false), ("ada@@example.com", false), ("ada@example..com", false)])
+    func emailCheck(text: String, valid: Bool) {
+        #expect(Recipient.looksLikeEmail(text) == valid)
+    }
+}

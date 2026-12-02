@@ -25,6 +25,8 @@ import SwiftData
     @Relationship(deleteRule: .cascade, inverse: \ShowScene.show) var scenes: [ShowScene]? = []
     @Relationship(deleteRule: .cascade, inverse: \Prop.show) var props: [Prop]? = []
     @Relationship(deleteRule: .cascade, inverse: \RunSheetEntry.show) var runSheetEntries: [RunSheetEntry]? = []
+    @Relationship(deleteRule: .cascade, inverse: \Contact.show) var contacts: [Contact]? = []
+    @Relationship(deleteRule: .cascade, inverse: \DistributionList.show) var distributionLists: [DistributionList]? = []
 
     init(name: String) { self.name = name }
 }

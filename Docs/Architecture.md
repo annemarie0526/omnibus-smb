@@ -21,6 +21,10 @@ All three are folders in one app target for now. If they ever need stricter boun
 | `ShowScene` | An act/scene ("1.1"), shared by props, presets, run sheet | number, title, presetNotes |
 | `Prop` | A prop (F-005) | name, details, sourceRaw → `PropSource`, presetScene, runSheetEntries |
 | `RunSheetEntry` | One run-sheet line | scene, page, action, responsible, sequence, props |
+| `Contact` | Anyone on the production (brief's `CastMember`) | name, categoryRaw → `ContactCategory`, role (character or position), phone, email, emergency contact, medicalNote |
+| `MedicalNote` | Medical/allergy notes, a separate record | text |
+| `DistributionList` | Named group of email recipients | name, recipients |
+| `Recipient` | One person on a list | contact (or extra email), isCc |
 
 - Every relationship from `Show` uses **cascade** delete, so deleting a show removes all of its data (F-013).
 - Props, presets, and the run sheet are linked by relationships, not copied text, so a rename shows everywhere. The preset list isn't stored: it's props grouped by preset scene. A prop's run-sheet position is the entries linked to it. Deleting a scene or prop only unlinks it (`.nullify`). See `ShowStore/Paperwork.swift`.
@@ -57,4 +61,4 @@ Opens full screen on iPad (a large sheet on Mac). Dark mode is forced, page colo
 
 - The data store uses the system's standard file protection, which is encrypted at rest (owner decision, Q14).
 - The app is sandboxed with read-only access to files the user chooses. Imports read the chosen file once and keep a copy; the original is never written to.
-- Medical notes (M2) will be visible to the PSM only (owner decision, Q13).
+- Medical notes are a separate `MedicalNote` record, hidden behind "Show Medical Info" in the contact editor, and never included in reports, emails, or (M4) shared binders (Decisions 12, 28).
