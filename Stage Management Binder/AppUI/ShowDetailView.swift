@@ -2,12 +2,19 @@ import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
 
-/// One show's binder, split into sections picked from the toolbar.
+/// One show's binder, split into sections picked from a menu in the toolbar.
 struct ShowDetailView: View {
-    enum Section: String, CaseIterable { case script = "Script", cues = "Cues", scenes = "French Scenes", info = "Show Info" }
+    enum BinderSection: String {
+        case script = "Script", cues = "Cues", frenchScenes = "French Scenes"
+        case scenes = "Scenes", props = "Props", presets = "Preset List", runSheet = "Run Sheet"
+        case info = "Show Info"
+
+        /// Menu groups, separated by dividers.
+        static let groups: [[Self]] = [[.script, .cues, .frenchScenes], [.scenes, .props, .presets, .runSheet], [.info]]
+    }
 
     let show: Show
-    @State private var section = Section.script
+    @State private var section = BinderSection.script
 
     var body: some View {
         Group {
@@ -25,7 +32,11 @@ struct ShowDetailView: View {
                     }
                 }
             case .cues: CueListView(show: show)
-            case .scenes: FrenchSceneListView(show: show)
+            case .frenchScenes: FrenchSceneListView(show: show)
+            case .scenes: SceneListView(show: show)
+            case .props: PropListView(show: show)
+            case .presets: PresetListView(show: show)
+            case .runSheet: RunSheetView(show: show)
             case .info: ShowInfoView(show: show)
             }
         }
@@ -33,9 +44,11 @@ struct ShowDetailView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("Section", selection: $section) {
-                    ForEach(Section.allCases, id: \.self) { Text($0.rawValue) }
+                    ForEach(BinderSection.groups, id: \.self) { group in
+                        Section { ForEach(group, id: \.self) { Text($0.rawValue).tag($0) } }
+                    }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
             }
         }
     }

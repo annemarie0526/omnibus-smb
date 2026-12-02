@@ -187,3 +187,100 @@ func makePDF(lines: [String], password: String? = nil) throws -> Data {
         #expect(show.sortedCues.map(\.number) == ["0.5", "1"])
     }
 }
+
+/// Props, presets, and run sheet: edits must show up everywhere without re-typing (brief §13).
+@MainActor @Suite struct PaperworkTests {
+    let container: ModelContainer
+    var context: ModelContext { container.mainContext }
+    let show: Show
+
+    init() throws {
+        container = try ShowStore.makeContainer(inMemory: true)
+        show = Show(name: "Test Show")
+        container.mainContext.insert(show)
+    }
+
+    func scene(_ number: String) -> ShowScene {
+        let scene = ShowScene(number: number)
+        context.insert(scene); scene.show = show
+        return scene
+    }
+
+    func prop(_ name: String, preset: ShowScene? = nil) -> Prop {
+        let prop = Prop(name: name)
+        context.insert(prop); prop.show = show
+        prop.presetScene = preset
+        return prop
+    }
+
+    @Test func scenesSortInPlayOrder() {
+        for number in ["2.1", "1.10", "1.2", "1.1"] { _ = scene(number) }
+        #expect(show.sortedScenes.map(\.number) == ["1.1", "1.2", "1.10", "2.1"])
+    }
+
+    @Test func presetListGroupsPropsByScene() {
+        let s11 = scene("1.1"), s12 = scene("1.2"), s21 = scene("2.1")
+        _ = prop("Teacup", preset: s21); _ = prop("Book", preset: s11); _ = prop("Apple", preset: s11)
+        _ = prop("Letter") // not preset
+        _ = s12 // no props: left out
+        #expect(show.presetList.map(\.scene.number) == ["1.1", "2.1"])
+        #expect(show.presetList.first?.props.map(\.name) == ["Apple", "Book"])
+    }
+
+    @Test func propEditsReachRunSheetAndPresetList() throws {
+        let s11 = scene("1.1")
+        let teacup = prop("Teacup", preset: s11)
+        let entry = show.addRunSheetEntry(scene: s11, in: context)
+        entry.page = "12"; entry.props = [teacup]
+        try context.save()
+
+        teacup.name = "China teacup"
+        #expect(entry.props?.map(\.name) == ["China teacup"])
+        #expect(show.presetList.first?.props.map(\.name) == ["China teacup"])
+        #expect(teacup.runSheetPosition == "1.1 p. 12")
+    }
+
+    @Test func deletingPropUnlinksButKeepsEntry() throws {
+        let teacup = prop("Teacup")
+        let entry = show.addRunSheetEntry(scene: nil, in: context)
+        entry.props = [teacup]
+        try context.save()
+        context.delete(teacup)
+        try context.save()
+        #expect(entry.props?.isEmpty == true)
+        #expect(try context.fetchCount(FetchDescriptor<RunSheetEntry>()) == 1)
+    }
+
+    @Test func deletingSceneUnlinksPropsAndEntries() throws {
+        let s11 = scene("1.1")
+        let teacup = prop("Teacup", preset: s11)
+        let entry = show.addRunSheetEntry(scene: s11, in: context)
+        try context.save()
+        context.delete(s11)
+        try context.save()
+        #expect(teacup.presetScene == nil)
+        #expect(entry.scene == nil)
+        #expect(try context.fetchCount(FetchDescriptor<Prop>()) == 1)
+    }
+
+    @Test func runSheetOrdersBySceneThenSequence() {
+        let s11 = scene("1.1"), s21 = scene("2.1")
+        let later = show.addRunSheetEntry(scene: s21, in: context); later.action = "Strike chair"
+        let first = show.addRunSheetEntry(scene: s11, in: context); first.action = "Preset book"
+        let second = show.addRunSheetEntry(scene: s11, in: context); second.action = "Hand off letter"
+        let loose = show.addRunSheetEntry(scene: nil, in: context); loose.action = "Check lamp"
+        #expect(second.sequence == 1)
+        #expect(show.runSheet.map(\.action) == ["Preset book", "Hand off letter", "Strike chair", "Check lamp"])
+    }
+
+    @Test func deletingShowDeletesPaperwork() throws {
+        let s11 = scene("1.1")
+        show.addRunSheetEntry(scene: s11, in: context).props = [prop("Teacup", preset: s11)]
+        try context.save()
+        context.delete(show)
+        try context.save()
+        #expect(try context.fetchCount(FetchDescriptor<ShowScene>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<Prop>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<RunSheetEntry>()) == 0)
+    }
+}

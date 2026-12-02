@@ -6,7 +6,7 @@ A native iPad and Mac prompt book for stage managers: script, cues, and show pap
 - **Storage:** SwiftData, local only for now. CloudKit sync arrives in M3.
 - **Dependencies:** none outside Apple's SDK.
 
-## Status: M1 Foundation (in review)
+## Status: M1 Foundation (approved 2026-12-02); M2 Core paperwork in progress (step 1 of 5 built)
 
 | Feature | State |
 |---|---|
@@ -17,6 +17,8 @@ A native iPad and Mac prompt book for stage managers: script, cues, and show pap
 | Cues (number, type, note, standby point, GO point) placed by tapping the script, from the + menu or a right-click / long press | Done |
 | Cue list and French scene list, as separate views | Done |
 | Calling view: forced dark, inverted page, large bottom buttons, screen stays awake | Done |
+| M2 step 1: act/scene list, props, preset list (built from props), run sheet linked to props | Built, awaiting review |
+| M2 steps 2–5: contacts and distribution lists, reports, preview and send, Daily Call | Not started |
 
 ## Using it
 
@@ -24,6 +26,7 @@ A native iPad and Mac prompt book for stage managers: script, cues, and show pap
 2. Import the script PDF. In **Show Info**, set the page offset (for example, offset 2 means PDF page 3 is script page 1).
 3. In **Script**, use **+ ▸ Cue**: tap the standby point, then the GO point, then enter the number, type, and an optional note. Use **+ ▸ French Scene Start** to mark where each French scene begins. Shortcut: right-click the page (long press on iPad) and choose **Add Cue Here** (that spot is the standby; then tap the GO) or **Add French Scene Here**.
 4. Press **Call Show** (▶) to open the calling view.
+5. Use the section menu at the top of the window to open **Scenes**, **Props**, **Preset List**, or **Run Sheet**. Add the play's scenes first (1.1, 1.2…), then props (choose each one's preset scene), then run-sheet entries (tick the props each one uses). The preset list fills itself in from the props.
 
 ## Project layout
 
@@ -40,6 +43,6 @@ See [Docs/Architecture.md](Docs/Architecture.md) and [Docs/Decisions.md](Docs/De
 
 ## Testing
 
-Run the **ShowBinderTests** scheme (⌘U). The tests cover script import, including password-protected PDFs, page numbering, page rotation geometry, line detection, trash retention and cascade deletes, script replacement, French scene resolution, cue ordering, and persistence round trips.
+Run the **ShowBinderTests** scheme (⌘U). The tests cover script import, including password-protected PDFs, page numbering, page rotation geometry, line detection, trash retention and cascade deletes, script replacement, French scene resolution, cue ordering, persistence round trips, and prop/preset/run-sheet cross-references (renames, unlinking on delete, ordering).
 
 Apple Pencil, the calling view in the dark, and full-show battery use need testing on a real device (brief §13).

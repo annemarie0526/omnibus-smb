@@ -4,7 +4,8 @@ import SwiftData
 /// Creates the app's single SwiftData store. All shows share one database; isolation comes from
 /// every record belonging to one show (decision: Docs/Decisions.md).
 enum ShowStore {
-    static let schema = Schema([Show.self, Script.self, Cue.self, FrenchScene.self])
+    static let schema = Schema([Show.self, Script.self, Cue.self, FrenchScene.self,
+                                ShowScene.self, Prop.self, RunSheetEntry.self])
 
     /// Local-only until M3, which switches `cloudKitDatabase` to `.automatic`.
     static func makeContainer(inMemory: Bool = false) throws -> ModelContainer {

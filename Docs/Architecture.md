@@ -9,7 +9,7 @@ The layers follow the brief (§10). Each layer may use the ones listed before it
 
 All three are folders in one app target for now. If they ever need stricter boundaries, they can become local Swift packages without code changes.
 
-## Data model (M1)
+## Data model (M1, M2)
 
 | Model | Purpose | Key fields |
 |---|---|---|
@@ -18,8 +18,12 @@ All three are folders in one app target for now. If they ever need stricter boun
 | `Cue` | A called cue | number, typeRaw → `CueType`, note, standby, go |
 | `FrenchScene` | Start of a French scene | number, start |
 | `ScriptLocation` (struct) | A point in the script | pageIndex, x, y (0–1), lineText |
+| `ShowScene` | An act/scene ("1.1"), shared by props, presets, run sheet | number, title, presetNotes |
+| `Prop` | A prop (F-005) | name, details, sourceRaw → `PropSource`, presetScene, runSheetEntries |
+| `RunSheetEntry` | One run-sheet line | scene, page, action, responsible, sequence, props |
 
 - Every relationship from `Show` uses **cascade** delete, so deleting a show removes all of its data (F-013).
+- Props, presets, and the run sheet are linked by relationships, not copied text, so a rename shows everywhere. The preset list isn't stored: it's props grouped by preset scene. A prop's run-sheet position is the entries linked to it. Deleting a scene or prop only unlinks it (`.nullify`). See `ShowStore/Paperwork.swift`.
 - `Show.scripts` is to-many so script revisions can be kept later. Today, importing a new script replaces the old one, and `currentScript` returns the newest.
 - Model fields not listed above from brief §9 will be added in the milestone that needs them. Adding fields is always safe under CloudKit's rules.
 

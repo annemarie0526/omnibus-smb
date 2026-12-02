@@ -6,6 +6,26 @@ Newest first. "Owner" means AnneMarie Giannandrea.
 
 | # | Decision | By |
 |---|---|---|
+| 24 | M1 approved; start M2 (Core paperwork) | Owner |
+
+## 2026-12-02 — M2 planning
+
+| # | Decision | By |
+|---|---|---|
+| 25 | Scenes for props, presets, and run sheets are a separate act/scene list (e.g. "1.1", "2.3"), not the French scenes | Owner |
+| 26 | The preset list is built automatically from each prop's preset scene, grouped by scene, with notes per scene. The run sheet is a list of entries (scene, page, action, responsible, linked props); a prop's run-sheet position is the entries it is linked to. | Owner accepted Claude's proposal |
+| 27 | Contacts cover everyone (cast, crew, design, production), each with a category; only cast have a role/character | Owner |
+| 28 | Medical notes are a separate record, hidden behind a "Show medical info" button, never included in reports or exports, and never shared with ASMs | Owner accepted Claude's proposal |
+| 29 | Distribution lists are in M2 (named groups of contacts plus extra addresses). Sending opens a Mail draft with recipients, subject, the PDF attached, **and the report text in the email body**, since many people don't open attachments. Requiring the Mail app is fine. | Owner |
+| 30 | Breaks are a typed field in M2; the timer and automatic break log stay in M4 | Owner |
+| 31 | Report layouts follow the owner's own reports (Cherry Orchard RR 20 and Performance Report 2). These override the brief's section list (§8). | Owner |
+| 32 | Performance reports record intermission, and total runtime is calculated | Owner |
+| 33 | Total runtime = Show Down − Show Start (includes gaps between acts) | Owner |
+| 34 | Each show defines its own list of acts and intermissions; lengths are typed as minutes:seconds | Owner |
+| 35 | Each show can have an optional logo printed on all its reports | Owner |
+| 36 | Distribution lists record which people are To and which are Cc | Owner |
+| 37 | Daily Call: parentheses around a character mean "may be needed, not required"; a character with no actor means the role isn't cast yet | Owner |
+| 38 | **Scope change:** the Daily Call joins M2 as its last step, using the owner's Three Sisters Daily Call as the template. (Not in the brief, which lists a "scheduling platform" as out of scope; a one-day call sheet is much smaller than that.) | Owner |
 | 22 | Cues get a free-text note (e.g. "Preshow", internal cue). It shows in the cue editor, the cue list, and next to the markers in the script reader. It is hidden in the calling view. | Owner |
 | 23 | Right-clicking the script (long press on iPad) opens **Add Cue Here** / **Add French Scene Here**. For a cue, that spot is the standby and the next click is the GO; for a French scene, that spot is the start. | Owner |
 

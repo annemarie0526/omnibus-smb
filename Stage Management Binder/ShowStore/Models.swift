@@ -22,6 +22,9 @@ import SwiftData
     @Relationship(deleteRule: .cascade, inverse: \Script.show) var scripts: [Script]? = []
     @Relationship(deleteRule: .cascade, inverse: \Cue.show) var cues: [Cue]? = []
     @Relationship(deleteRule: .cascade, inverse: \FrenchScene.show) var frenchScenes: [FrenchScene]? = []
+    @Relationship(deleteRule: .cascade, inverse: \ShowScene.show) var scenes: [ShowScene]? = []
+    @Relationship(deleteRule: .cascade, inverse: \Prop.show) var props: [Prop]? = []
+    @Relationship(deleteRule: .cascade, inverse: \RunSheetEntry.show) var runSheetEntries: [RunSheetEntry]? = []
 
     init(name: String) { self.name = name }
 }
