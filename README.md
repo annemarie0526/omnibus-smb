@@ -14,7 +14,7 @@ A native iPad and Mac prompt book for stage managers: script, cues, and show pap
 | PDF script import, with a specific error for password-protected files | Done |
 | Script page numbers via a user-entered page offset | Done |
 | Script viewer: page navigation, pinch to zoom, French scene overlay | Done |
-| Cues (number, type, standby point, GO point) placed by tapping the script | Done |
+| Cues (number, type, note, standby point, GO point) placed by tapping the script, from the + menu or a right-click / long press | Done |
 | Cue list and French scene list, as separate views | Done |
 | Calling view: forced dark, inverted page, large bottom buttons, screen stays awake | Done |
 
@@ -22,7 +22,7 @@ A native iPad and Mac prompt book for stage managers: script, cues, and show pap
 
 1. Click **+** in the sidebar to create a show, then name it under **Show Info**.
 2. Import the script PDF. In **Show Info**, set the page offset (for example, offset 2 means PDF page 3 is script page 1).
-3. In **Script**, use **+ ▸ Cue**: tap the standby point, then the GO point, then enter the number and type. Use **+ ▸ French Scene Start** to mark where each French scene begins.
+3. In **Script**, use **+ ▸ Cue**: tap the standby point, then the GO point, then enter the number, type, and an optional note. Use **+ ▸ French Scene Start** to mark where each French scene begins. Shortcut: right-click the page (long press on iPad) and choose **Add Cue Here** (that spot is the standby; then tap the GO) or **Add French Scene Here**.
 4. Press **Call Show** (▶) to open the calling view.
 
 ## Project layout

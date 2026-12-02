@@ -54,6 +54,8 @@ import SwiftData
     var typeRaw: String = CueType.lights.rawValue
     var standby = ScriptLocation()
     var go = ScriptLocation()
+    /// What the cue is for (e.g. "Preshow", "internal"). Shown in the editor, cue list, and script reader — not while calling.
+    var note: String = ""
     var show: Show?
 
     var type: CueType {

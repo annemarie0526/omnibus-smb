@@ -15,7 +15,7 @@ All three are folders in one app target for now. If they ever need stricter boun
 |---|---|---|
 | `Show` | One production; owns everything else | name, company, venue, createdAt, deletedAt |
 | `Script` | Imported PDF, stored unmodified | fileName, pdfData (external storage), pageCount, pageOffset, importedAt |
-| `Cue` | A called cue | number, typeRaw → `CueType`, standby, go |
+| `Cue` | A called cue | number, typeRaw → `CueType`, note, standby, go |
 | `FrenchScene` | Start of a French scene | number, start |
 | `ScriptLocation` (struct) | A point in the script | pageIndex, x, y (0–1), lineText |
 

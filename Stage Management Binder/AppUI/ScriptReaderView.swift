@@ -2,7 +2,8 @@ import SwiftUI
 import SwiftData
 import PDFKit
 
-/// Reads the script one page at a time and places cues and French scene starts by tapping.
+/// Reads the script one page at a time and places cues and French scene starts by tapping,
+/// either after choosing from the + menu or from the page's right-click (long press) menu.
 struct ScriptReaderView: View {
     /// What a tap on the page does.
     enum Mode: Equatable {
@@ -37,7 +38,10 @@ struct ScriptReaderView: View {
             if let document, let page = document.page(at: pageIndex) {
                 GeometryReader { geo in
                     ScrollView([.horizontal, .vertical]) {
-                        ScriptPageView(show: show, page: page, pageIndex: pageIndex, onTap: mode == .reading ? nil : { place($0) })
+                        ScriptPageView(show: show, page: page, pageIndex: pageIndex,
+                                       onTap: mode == .reading ? nil : { place($0) },
+                                       onAddCue: { mode = .go(standby: $0) },
+                                       onAddScene: { sceneStart = $0 })
                             .frame(width: geo.size.width * clampZoom(zoom * pinch))
                     }
                     .gesture(MagnifyGesture()

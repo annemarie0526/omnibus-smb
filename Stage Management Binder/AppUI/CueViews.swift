@@ -18,6 +18,7 @@ struct CueListView: View {
                         Text("\(cue.type.rawValue) \(cue.number)").font(.headline).foregroundStyle(cue.type.color)
                         Text("Standby \(PageNumbering.label(pdfIndex: cue.standby.pageIndex, offset: offset)) · GO \(PageNumbering.label(pdfIndex: cue.go.pageIndex, offset: offset))")
                             .font(.subheadline)
+                        if !cue.note.isEmpty { Text(cue.note).font(.subheadline).italic() }
                         if let line = cue.go.lineText { Text(line).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                     }
                 }
@@ -35,7 +36,7 @@ struct CueListView: View {
     }
 }
 
-/// Edits a cue's number and type. A new cue is already inserted, so Cancel deletes it.
+/// Edits a cue's number, type, and note. A new cue is already inserted, so Cancel deletes it.
 struct CueEditor: View {
     @Bindable var cue: Cue
     let pageOffset: Int
@@ -50,6 +51,7 @@ struct CueEditor: View {
                 Picker("Type", selection: $cue.type) {
                     ForEach(CueType.allCases) { Text("\($0.name) (\($0.rawValue))").tag($0) }
                 }
+                TextField("Note (e.g. Preshow)", text: $cue.note, axis: .vertical)
                 Section("Standby") { LocationText(location: cue.standby, pageOffset: pageOffset) }
                 Section("GO") { LocationText(location: cue.go, pageOffset: pageOffset) }
                 if !isNew {

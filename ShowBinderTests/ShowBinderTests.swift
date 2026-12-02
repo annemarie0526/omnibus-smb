@@ -111,6 +111,15 @@ func makePDF(lines: [String], password: String? = nil) throws -> Data {
         let cue = try #require(try fresh.fetch(FetchDescriptor<Cue>()).first)
         #expect(cue.go == ScriptLocation(pageIndex: 2, y: 0.3))
         #expect(cue.type == .lights)
+        #expect(cue.note == "")
+    }
+
+    @Test func cueNoteSurvivesSaveAndRefetch() throws {
+        let show = try makeShow()
+        show.cues?.first?.note = "Preshow"
+        try context.save()
+        let cue = try #require(try ModelContext(container).fetch(FetchDescriptor<Cue>()).first)
+        #expect(cue.note == "Preshow")
     }
 
     @Test func unknownCueTypeReadsAsOther() throws {

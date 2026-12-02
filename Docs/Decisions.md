@@ -2,6 +2,13 @@
 
 Newest first. "Owner" means AnneMarie Giannandrea.
 
+## 2026-12-02 — M1 review requests
+
+| # | Decision | By |
+|---|---|---|
+| 22 | Cues get a free-text note (e.g. "Preshow", internal cue). It shows in the cue editor, the cue list, and next to the markers in the script reader. It is hidden in the calling view. | Owner |
+| 23 | Right-clicking the script (long press on iPad) opens **Add Cue Here** / **Add French Scene Here**. For a cue, that spot is the standby and the next click is the GO; for a French scene, that spot is the start. | Owner |
+
 ## 2026-12-01 — M1 kickoff
 
 | # | Decision | By |
