@@ -8,16 +8,17 @@ nonisolated struct MailDraft: Sendable {
     var cc: [String]
     var subject: String
     var htmlBody: String
-    var pdf: Data
+    /// `nil` for Daily Calls, which are sent as email text only (Decision 50).
+    var pdf: Data?
     /// "The Cherry Orchard Rehearsal Report 20 - 2.26.26.pdf", with characters file systems dislike removed.
     var pdfFileName: String
 
-    init(document: ReportDocument, to: [String], cc: [String]) {
+    init(document: ReportDocument, to: [String], cc: [String], attachPDF: Bool = true) {
         self.to = to
         self.cc = cc
         subject = document.title
         htmlBody = ReportRenderer.html(document)
-        pdf = ReportRenderer.pdf(document)
+        pdf = attachPDF ? ReportRenderer.pdf(document) : nil
         pdfFileName = Self.fileName(document.title, extension: "pdf")
     }
 
@@ -44,15 +45,18 @@ nonisolated struct MailDraft: Sendable {
             "Content-Transfer-Encoding: base64",
             "",
             Self.base64Lines(Data(htmlBody.utf8)),
-            "--\(boundary)",
-            "Content-Type: application/pdf; name=\"\(Self.asciiName(pdfFileName))\"",
-            "Content-Disposition: attachment; filename=\"\(Self.asciiName(pdfFileName))\"; filename*=UTF-8''\(Self.percentEncoded(pdfFileName))",
-            "Content-Transfer-Encoding: base64",
-            "",
-            Self.base64Lines(pdf),
-            "--\(boundary)--",
-            "",
         ]
+        if let pdf {
+            lines += [
+                "--\(boundary)",
+                "Content-Type: application/pdf; name=\"\(Self.asciiName(pdfFileName))\"",
+                "Content-Disposition: attachment; filename=\"\(Self.asciiName(pdfFileName))\"; filename*=UTF-8''\(Self.percentEncoded(pdfFileName))",
+                "Content-Transfer-Encoding: base64",
+                "",
+                Self.base64Lines(pdf),
+            ]
+        }
+        lines += ["--\(boundary)--", ""]
         return Data(lines.joined(separator: "\r\n").utf8)
     }
 

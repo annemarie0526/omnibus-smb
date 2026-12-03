@@ -15,6 +15,8 @@ import SwiftData
     var email: String = ""
     var emergencyContactName: String = ""
     var emergencyContactPhone: String = ""
+    /// Raw value of `Honorific` ("Ms."), used on Daily Calls (Decision 48).
+    var honorificRaw: String = ""
     var show: Show?
 
     /// Kept in its own record so the sensitive field has its own access path (brief §10, Decision 28).
@@ -24,6 +26,10 @@ import SwiftData
     @Relationship(deleteRule: .cascade, inverse: \Recipient.contact) var recipients: [Recipient]? = []
     /// Shows whose reports end with this person's contact details. Deleting the contact just clears it.
     @Relationship(deleteRule: .nullify, inverse: \Show.reportContact) var reportContactFor: [Show]? = []
+    /// Characters this actor plays. Deleting the contact leaves the characters, uncast.
+    @Relationship(deleteRule: .nullify, inverse: \ShowCharacter.actor) var characters: [ShowCharacter]? = []
+    /// Crew calls this contact is on. Deleting the contact removes them from those calls.
+    @Relationship(deleteRule: .cascade, inverse: \CallEntry.contact) var callEntries: [CallEntry]? = []
 
     var category: ContactCategory {
         get { ContactCategory(rawValue: categoryRaw) ?? .production }

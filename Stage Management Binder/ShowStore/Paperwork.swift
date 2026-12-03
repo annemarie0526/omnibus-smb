@@ -19,6 +19,7 @@ import SwiftData
 
     @Relationship(deleteRule: .nullify, inverse: \Prop.presetScene) var presetProps: [Prop]? = []
     @Relationship(deleteRule: .nullify, inverse: \RunSheetEntry.scene) var runSheetEntries: [RunSheetEntry]? = []
+    @Relationship(deleteRule: .nullify, inverse: \CallBlock.scene) var callBlocks: [CallBlock]? = []
 
     init(number: String, title: String = "") {
         self.number = number

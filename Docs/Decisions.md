@@ -2,6 +2,17 @@
 
 Newest first. "Owner" means AnneMarie Giannandrea.
 
+## 2026-12-03 — Daily Call (M2 step 5)
+
+| # | Decision | By |
+|---|---|---|
+| 48 | Cast contacts get a **Called as** choice (Mr., Ms., Mx., or name only); the Daily Call shows "Irina (Ms. Hulse)" using it with the last name | Owner |
+| 49 | Each show gets a **Characters** list (character name + the cast contact playing them, if any). Daily Calls pick from it; uncast characters print with no actor. Built now; M3 blocking will use the same list. | Owner |
+| 50 | Daily Calls are sent as email body text only (no PDF), to a distribution list's To and Cc | Owner |
+| 51 | The scene in a Daily Call block is picked from the Scenes list | Owner |
+| 52 | Besides rehearsal blocks, a Daily Call can have costume fittings, crew calls, and notes (mostly used in tech week) | Owner |
+| 53 | Subject: "[Show Name] - Daily Call [date called]", e.g. "Three Sisters - Daily Call April 9" | Owner |
+
 ## 2026-12-02 — M2 planning
 
 | # | Decision | By |

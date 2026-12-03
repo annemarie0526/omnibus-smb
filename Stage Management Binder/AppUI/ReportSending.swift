@@ -59,10 +59,12 @@ nonisolated enum ReportFiles {
     }
 }
 
-/// Toolbar menu: "Email to <list>…" for each distribution list, plus Share PDF.
+/// Toolbar menu: "Email to <list>…" for each distribution list, plus Share PDF when a PDF is attached.
 struct SendMenu: View {
     let show: Show
     let document: ReportDocument
+    /// Reports attach a PDF; Daily Calls are email text only (Decision 50).
+    var attachPDF = true
     @State private var draft: MailDraft?
     @State private var problem: String?
 
@@ -72,10 +74,12 @@ struct SendMenu: View {
             ForEach(lists) { list in
                 Button("Email to \(list.name.isEmpty ? "Untitled List" : list.name)…") { send(to: list) }
             }
-            if lists.isEmpty { Text("Add a distribution list to email reports") }
-            Divider()
-            let pdf = ReportPDF(data: ReportRenderer.pdf(document), fileName: MailDraft.fileName(document.title, extension: "pdf"))
-            ShareLink("Share PDF…", item: pdf, preview: SharePreview(document.title))
+            if lists.isEmpty { Text("Add a distribution list to send by email") }
+            if attachPDF {
+                Divider()
+                let pdf = ReportPDF(data: ReportRenderer.pdf(document), fileName: MailDraft.fileName(document.title, extension: "pdf"))
+                ShareLink("Share PDF…", item: pdf, preview: SharePreview(document.title))
+            }
         }
         #if os(iOS)
         .sheet(isPresented: Binding(get: { draft != nil }, set: { if !$0 { draft = nil } })) {
@@ -94,7 +98,7 @@ struct SendMenu: View {
             problem = "“\(list.name)” has no email addresses yet. Add people with email addresses in Distribution Lists."
             return
         }
-        let draft = MailDraft(document: document, to: list.toAddresses, cc: list.ccAddresses)
+        let draft = MailDraft(document: document, to: list.toAddresses, cc: list.ccAddresses, attachPDF: attachPDF)
         #if os(iOS)
         guard MFMailComposeViewController.canSendMail() else {
             problem = "Mail isn’t set up on this iPad. Add an account in the Mail app, or use Share PDF instead."
@@ -138,7 +142,7 @@ private struct MailComposer: UIViewControllerRepresentable {
         controller.setCcRecipients(draft.cc)
         controller.setSubject(draft.subject)
         controller.setMessageBody(draft.htmlBody, isHTML: true)
-        controller.addAttachmentData(draft.pdf, mimeType: "application/pdf", fileName: draft.pdfFileName)
+        if let pdf = draft.pdf { controller.addAttachmentData(pdf, mimeType: "application/pdf", fileName: draft.pdfFileName) }
         return controller
     }
 

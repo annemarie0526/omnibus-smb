@@ -598,3 +598,153 @@ func makePDF(lines: [String], password: String? = nil) throws -> Data {
         #expect(try context.fetchCount(FetchDescriptor<DepartmentNote>()) == 0)
     }
 }
+
+/// Daily Calls in the owner's Three Sisters format. Names are made up.
+@MainActor @Suite struct DailyCallTests {
+    let container: ModelContainer
+    var context: ModelContext { container.mainContext }
+    let show: Show
+
+    init() throws {
+        container = try ShowStore.makeContainer(inMemory: true)
+        show = Show(name: "Test Show")
+        show.venue = "Studio A"
+        show.venueAddress = "100 Main Street\nSpringfield"
+        container.mainContext.insert(show)
+    }
+
+    func actor(_ name: String, _ honorific: Honorific) -> Contact {
+        let contact = Contact(name: name, category: .cast)
+        contact.honorific = honorific
+        context.insert(contact); contact.show = show
+        return contact
+    }
+
+    func character(_ name: String, played by: Contact? = nil) -> ShowCharacter {
+        let character = ShowCharacter(name: name)
+        context.insert(character); character.show = show
+        character.actor = by
+        return character
+    }
+
+    func lines(_ call: DailyCall) -> [String] {
+        ReportDocument(dailyCall: call).blocks.flatMap { block -> [String] in
+            switch block {
+            case .text(let text, _): [text]
+            case .heading(let title, _): [title]
+            case .numbered(let items): items
+            case .gap: [""]
+            case .logo, .schedule: []
+            }
+        }
+    }
+
+    @Test func calledNamesUseHonorificAndLastName() {
+        #expect(actor("Ada May Lovelace", .ms).calledName == "Ms. Lovelace")
+        #expect(actor("Ben Actor", .none).calledName == "Ben Actor")
+        #expect(character("Irina", played: actor("Nina Hale", .ms)).callLabel == "Irina (Ms. Hale)")
+        #expect(character("Rode").callLabel == "Rode") // not cast yet
+    }
+
+    @Test func layoutMatchesOwnersDailyCall() throws {
+        let irina = character("Irina", played: actor("Nina Hale", .ms))
+        let masha = character("Masha", played: actor("Mia Wills", .ms))
+        let rode = character("Rode")
+        let scene = ShowScene(number: "2-7")
+        context.insert(scene); scene.show = show
+
+        let call = show.newDailyCall(today: try Date("2026-04-08T16:00:00Z", strategy: .iso8601), in: context)
+        let block = call.addBlock(.rehearsal, in: context)
+        block.time = "6:30 – 7:15"; block.scene = scene; block.pages = "30-35"; block.activity = "Blocking"
+        block.setCall(character: irina, optional: false, in: context)
+        block.setCall(character: rode, optional: false, in: context)
+        block.setCall(character: masha, optional: true, in: context)
+        call.notes = "Please bring pencils"
+
+        #expect(lines(call) == [
+            "Thursday, April 9, 2026", "Daily Call", "",
+            "Studio A", "100 Main Street", "Springfield", "",
+            "6:30 – 7:15", "Irina (Ms. Hale)", "Rode", "(Masha (Ms. Wills))", "2-7", "Pages 30-35", "Blocking", "",
+            "Notes", "Please bring pencils",
+        ])
+        #expect(ReportDocument(dailyCall: call).title == "Test Show - Daily Call April 9")
+    }
+
+    @Test func fittingsAndCrewCallsAreLabelled() {
+        let crew = Contact(name: "Pat Crew", category: .crew)
+        crew.role = "Deck Crew"
+        context.insert(crew); crew.show = show
+        let call = show.newDailyCall(in: context)
+        let fitting = call.addBlock(.fitting, in: context)
+        fitting.time = "5:00"
+        fitting.setCall(character: character("Irina", played: actor("Nina Hale", .ms)), optional: false, in: context)
+        let crewCall = call.addBlock(.crew, in: context)
+        crewCall.time = "6:00"; crewCall.activity = "Preset"
+        crewCall.setCall(contact: crew, optional: false, in: context)
+
+        let text = lines(call)
+        #expect(text.contains("Costume Fitting"))
+        #expect(text.contains("Crew Call"))
+        #expect(text.contains("Pat Crew (Deck Crew)"))
+        #expect(text.firstIndex(of: "5:00")! < text.firstIndex(of: "6:00")!) // block order kept
+    }
+
+    @Test func settingCallStatusUpdatesOrRemoves() {
+        let irina = character("Irina")
+        let block = show.newDailyCall(in: context).addBlock(.rehearsal, in: context)
+        block.setCall(character: irina, optional: false, in: context)
+        block.setCall(character: irina, optional: true, in: context)
+        #expect(block.entries?.count == 1)
+        #expect(block.sortedEntries.first?.label == "(Irina)")
+        block.setCall(character: irina, optional: nil, in: context)
+        #expect(block.entries?.isEmpty == true)
+    }
+
+    @Test func newCallIsForTomorrowAtTheLastLocation() throws {
+        let today = try Date("2026-04-08T16:00:00Z", strategy: .iso8601)
+        let first = show.newDailyCall(today: today, in: context)
+        #expect(first.locationName == "Studio A")
+        #expect(Calendar.current.dateComponents([.day], from: today, to: first.date).day == 1)
+        first.locationName = "Main Stage"
+        #expect(show.newDailyCall(today: today, in: context).locationName == "Main Stage")
+    }
+
+    @Test func deletingCharacterOrActorUpdatesCalls() throws {
+        let hale = actor("Nina Hale", .ms)
+        let irina = character("Irina", played: hale)
+        let rode = character("Rode")
+        let block = show.newDailyCall(in: context).addBlock(.rehearsal, in: context)
+        block.setCall(character: irina, optional: false, in: context)
+        block.setCall(character: rode, optional: false, in: context)
+        try context.save()
+
+        context.delete(hale) // the role becomes uncast but stays on the call
+        try context.save()
+        #expect(block.sortedEntries.map(\.label) == ["Irina", "Rode"])
+
+        context.delete(rode) // a deleted character leaves the call
+        try context.save()
+        #expect(block.sortedEntries.map(\.label) == ["Irina"])
+    }
+
+    @Test func dailyCallEmailHasNoAttachment() throws {
+        let call = show.newDailyCall(in: context)
+        let draft = MailDraft(document: ReportDocument(dailyCall: call), to: ["cast@example.com"], cc: [], attachPDF: false)
+        let eml = try #require(String(data: draft.emlData(), encoding: .utf8))
+        #expect(draft.pdf == nil)
+        #expect(!eml.contains("application/pdf"))
+        #expect(eml.contains("Content-Type: text/html"))
+    }
+
+    @Test func deletingShowDeletesCallsAndCharacters() throws {
+        let block = show.newDailyCall(in: context).addBlock(.rehearsal, in: context)
+        block.setCall(character: character("Irina"), optional: false, in: context)
+        try context.save()
+        context.delete(show)
+        try context.save()
+        for count in [try context.fetchCount(FetchDescriptor<DailyCall>()), try context.fetchCount(FetchDescriptor<CallBlock>()),
+                      try context.fetchCount(FetchDescriptor<CallEntry>()), try context.fetchCount(FetchDescriptor<ShowCharacter>())] {
+            #expect(count == 0)
+        }
+    }
+}

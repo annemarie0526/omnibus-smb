@@ -27,7 +27,13 @@ All three are folders in one app target for now. If they ever need stricter boun
 | `Recipient` | One person on a list | contact (or extra email), isCc |
 | `Report` | A rehearsal or performance report (Decision 41) | kindRaw → `ReportKind`, number, date, venue, schedule, rehearsal times, performance personnel/house count/timing/run segments, next date, notes |
 | `DepartmentNote` | One report section's typed notes | sectionKey (from `ReportTemplate`), text |
+| `ShowCharacter` | A role in the play (Decision 49) | name, actor (cast `Contact`, optional) |
+| `DailyCall` | One day's call (Decision 38) | date, location, notes, blocks |
+| `CallBlock` | A rehearsal block, costume fitting, or crew call | kindRaw → `CallBlockKind`, time, scene, pages, activity, sequence, entries |
+| `CallEntry` | One person called in a block | character or crew contact, isOptional (printed in parentheses) |
 | `TitledName`, `ScheduleItem`, `RunSegment` (structs) | Rows stored inside `Show` and `Report` | title/name, time/text, label/duration |
+
+`Contact.honorificRaw` (Mr./Ms./Mx.) gives the Daily Call name "Ms. Hulse" (Decision 48). A Daily Call is laid out as a `ReportDocument` too (`ReportsEngine/DailyCallDocument.swift`) and sent as email text without a PDF (Decision 50).
 
 `Show` also holds the report header and footer: venue address, creative-team credits, logo, the closing contact, and the default acts/intermissions.
 

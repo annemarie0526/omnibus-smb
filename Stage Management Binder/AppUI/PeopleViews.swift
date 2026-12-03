@@ -74,6 +74,11 @@ private struct ContactEditor: View {
                 ForEach(ContactCategory.allCases) { Text($0.name).tag($0) }
             }
             TextField(contact.category.roleLabel, text: $contact.role)
+            if contact.category == .cast {
+                Picker("Called as", selection: $contact.honorific) {
+                    ForEach(Honorific.allCases) { Text($0.name).tag($0) }
+                }
+            }
             TextField("Phone", text: $contact.phone)
                 #if os(iOS)
                 .keyboardType(.phonePad)

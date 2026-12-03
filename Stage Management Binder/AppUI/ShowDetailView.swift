@@ -7,13 +7,14 @@ struct ShowDetailView: View {
     enum BinderSection: String {
         case script = "Script", cues = "Cues", frenchScenes = "French Scenes"
         case scenes = "Scenes", props = "Props", presets = "Preset List", runSheet = "Run Sheet"
-        case contacts = "Contacts", distribution = "Distribution Lists"
-        case rehearsalReports = "Rehearsal Reports", performanceReports = "Performance Reports"
+        case contacts = "Contacts", characters = "Characters", distribution = "Distribution Lists"
+        case dailyCalls = "Daily Calls", rehearsalReports = "Rehearsal Reports", performanceReports = "Performance Reports"
         case info = "Show Info"
 
         /// Menu groups, separated by dividers.
         static let groups: [[Self]] = [[.script, .cues, .frenchScenes], [.scenes, .props, .presets, .runSheet],
-                                       [.contacts, .distribution], [.rehearsalReports, .performanceReports], [.info]]
+                                       [.contacts, .characters, .distribution],
+                                       [.dailyCalls, .rehearsalReports, .performanceReports], [.info]]
     }
 
     let show: Show
@@ -41,7 +42,9 @@ struct ShowDetailView: View {
             case .presets: PresetListView(show: show)
             case .runSheet: RunSheetView(show: show)
             case .contacts: ContactListView(show: show)
+            case .characters: CharacterListView(show: show)
             case .distribution: DistributionListsView(show: show)
+            case .dailyCalls: DailyCallListView(show: show)
             case .rehearsalReports: ReportListView(show: show, kind: .rehearsal).id(ReportKind.rehearsal)
             case .performanceReports: ReportListView(show: show, kind: .performance).id(ReportKind.performance)
             case .info: ShowInfoView(show: show)
