@@ -377,3 +377,152 @@ func makePDF(lines: [String], password: String? = nil) throws -> Data {
         #expect(Recipient.looksLikeEmail(text) == valid)
     }
 }
+
+/// Reading typed times and calculating runtime (Decision 33).
+@Suite struct ReportTimeTests {
+    // Expected values are seconds after midnight (3:04 pm = 15 × 3600 + 4 × 60 = 54,240).
+    @Test(arguments: [("3:04pm", 54_240), ("3:04 PM", 54_240), ("3:04:10 pm", 54_250),
+                      ("~5:15 pm", 62_100), ("12:05 am", 300), ("12:05 pm", 43_500), ("15:04", 54_240)] as [(String, Int)])
+    func readsClockTimes(text: String, seconds: Int) {
+        #expect(ReportTime.clockSeconds(text) == seconds)
+    }
+
+    @Test(arguments: ["", "3pm", "13:00 pm", "3:75 pm", "abc", "25:00"])
+    func rejectsUnreadableClockTimes(text: String) {
+        #expect(ReportTime.clockSeconds(text) == nil)
+    }
+
+    @Test func readsDurations() {
+        #expect(ReportTime.durationSeconds("34:11") == 2051)
+        #expect(ReportTime.durationSeconds("1:02:11") == 3731)
+        #expect(ReportTime.durationSeconds("34") == nil)
+        #expect(ReportTime.durationSeconds("34:75") == nil)
+    }
+
+    @Test func runtimeIsShowDownMinusShowStart() throws {
+        // The owner's Cherry Orchard matinee: start 3:04, total 2:12:21.
+        let total = try #require(ReportTime.runtime(start: "3:04pm", down: "5:16:21 pm"))
+        #expect(ReportTime.format(total) == "2:12:21")
+        #expect(ReportTime.runtime(start: "11:30 pm", down: "12:10 am") == 40 * 60) // past midnight
+        #expect(ReportTime.runtime(start: "3:04pm", down: "") == nil)
+        #expect(ReportTime.format(2051) == "34:11")
+    }
+}
+
+/// Report numbering, copy-forward, and layout. Names are made up.
+@MainActor @Suite struct ReportTests {
+    let container: ModelContainer
+    var context: ModelContext { container.mainContext }
+    let show: Show
+
+    init() throws {
+        container = try ShowStore.makeContainer(inMemory: true)
+        show = Show(name: "Test Show")
+        show.company = "Test Company"
+        show.venue = "Studio A"
+        show.credits = [TitledName(title: "Director", name: "Dana Director")]
+        show.runSegmentLabels = ["Act 1", "Intermission", "Act 2"]
+        container.mainContext.insert(show)
+    }
+
+    func texts(_ document: ReportDocument) -> [String] {
+        document.blocks.flatMap { block -> [String] in
+            switch block {
+            case .text(let text, _): [text]
+            case .heading(let title, _): [title]
+            case .numbered(let items): items
+            case .schedule(let items): items.map { "\($0.time) \($0.text)" }
+            case .logo, .gap: []
+            }
+        }
+    }
+
+    @Test func numbersContinueAndVenueCopiesButNotesDont() {
+        let first = show.newReport(.rehearsal, in: context)
+        #expect(first.number == 1)
+        #expect(first.venueName == "Studio A")
+        first.venueName = "Rehearsal Hall"
+        first.setNoteText("Need a teacup", for: "props", in: context)
+
+        let second = show.newReport(.rehearsal, in: context)
+        #expect(second.number == 2)
+        #expect(second.venueName == "Rehearsal Hall")
+        #expect(second.noteText(for: "props") == "")
+    }
+
+    @Test func performanceReportsNumberSeparatelyAndCopyPersonnel() {
+        _ = show.newReport(.rehearsal, in: context)
+        let first = show.newReport(.performance, in: context)
+        #expect(first.number == 1)
+        #expect(first.performanceNumber == 1)
+        #expect(first.runSegments.map(\.label) == ["Act 1", "Intermission", "Act 2"])
+        first.personnel = [TitledName(title: "Deck Stage Manager", name: "Dee Deck")]
+        first.performanceNumber = 2
+
+        let second = show.newReport(.performance, in: context)
+        #expect(second.performanceNumber == 3)
+        #expect(second.personnel == first.personnel)
+    }
+
+    @Test func layoutFollowsTemplateWithEmptyTextAndNumberedLines() {
+        let report = show.newReport(.rehearsal, in: context)
+        report.setNoteText("Paper money for Pishchik\n\nDiet ginger ale as champagne\n", for: "props", in: context)
+        let lines = texts(ReportDocument(report: report))
+        #expect(lines.contains("Rehearsal Report 1"))
+        #expect(lines.contains("Director: Dana Director"))
+
+        // Sections appear in template order.
+        let titles = ReportTemplate.rehearsal.sections.map(\.title)
+        let positions = titles.compactMap { lines.firstIndex(of: $0) }
+        #expect(positions.count == titles.count && positions == positions.sorted())
+
+        // Blank lines are dropped; empty sections get the template's text.
+        let props = lines.firstIndex(of: "Props")
+        #expect(props.map { Array(lines[($0 + 1)...($0 + 2)]) } == ["Paper money for Pishchik", "Diet ginger ale as champagne"])
+        #expect(lines.filter { $0 == "Nothing today, thanks!" }.count == titles.count - 1)
+    }
+
+    @Test func performanceLayoutIncludesTimingAndRuntime() {
+        let report = show.newReport(.performance, in: context)
+        report.curtainTime = "3:00pm"
+        report.showStart = "3:04pm"
+        report.showDown = "5:16:21 pm"
+        report.runSegments[0].duration = "34:11"
+        let lines = texts(ReportDocument(report: report))
+        #expect(lines.contains("Performance Report #1"))
+        #expect(lines.contains("3:00pm Performance #1"))
+        #expect(lines.contains("Show Detained?: n/a"))
+        #expect(lines.contains("Act 1: 34:11"))
+        #expect(!lines.contains { $0.hasPrefix("Intermission:") }) // no length typed
+        #expect(lines.contains("Total Runtime: 2:12:21"))
+        #expect(lines.contains("Nothing today, thank you!"))
+    }
+
+    @Test func footerUsesReportContactButNeverMedicalNotes() {
+        let psm = Contact(name: "Pat Manager", category: .production)
+        psm.phone = "555-0100"; psm.email = "pat@example.com"
+        let note = MedicalNote(text: "Bee sting allergy")
+        context.insert(psm); context.insert(note)
+        psm.show = show; psm.medicalNote = note
+        show.reportContact = psm
+
+        let lines = texts(ReportDocument(report: show.newReport(.rehearsal, in: context)))
+        #expect(lines.suffix(3) == ["Please contact Pat Manager with any questions or concerns.", "555-0100", "pat@example.com"])
+        #expect(!lines.contains { $0.contains("Bee sting") })
+    }
+
+    @Test func titleMatchesOwnersFileNames() throws {
+        let report = show.newReport(.rehearsal, on: try Date("2026-02-26T19:00:00Z", strategy: .iso8601), in: context)
+        report.number = 20
+        #expect(ReportDocument(report: report).title == "Test Show Rehearsal Report 20 - 2.26.26")
+    }
+
+    @Test func deletingReportDeletesItsNotes() throws {
+        let report = show.newReport(.rehearsal, in: context)
+        report.setNoteText("Note", for: "props", in: context)
+        try context.save()
+        context.delete(report)
+        try context.save()
+        #expect(try context.fetchCount(FetchDescriptor<DepartmentNote>()) == 0)
+    }
+}

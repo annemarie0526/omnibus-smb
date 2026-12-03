@@ -8,11 +8,12 @@ struct ShowDetailView: View {
         case script = "Script", cues = "Cues", frenchScenes = "French Scenes"
         case scenes = "Scenes", props = "Props", presets = "Preset List", runSheet = "Run Sheet"
         case contacts = "Contacts", distribution = "Distribution Lists"
+        case rehearsalReports = "Rehearsal Reports", performanceReports = "Performance Reports"
         case info = "Show Info"
 
         /// Menu groups, separated by dividers.
         static let groups: [[Self]] = [[.script, .cues, .frenchScenes], [.scenes, .props, .presets, .runSheet],
-                                       [.contacts, .distribution], [.info]]
+                                       [.contacts, .distribution], [.rehearsalReports, .performanceReports], [.info]]
     }
 
     let show: Show
@@ -41,6 +42,8 @@ struct ShowDetailView: View {
             case .runSheet: RunSheetView(show: show)
             case .contacts: ContactListView(show: show)
             case .distribution: DistributionListsView(show: show)
+            case .rehearsalReports: ReportListView(show: show, kind: .rehearsal).id(ReportKind.rehearsal)
+            case .performanceReports: ReportListView(show: show, kind: .performance).id(ReportKind.performance)
             case .info: ShowInfoView(show: show)
             }
         }
@@ -68,13 +71,91 @@ struct ShowInfoView: View {
                 TextField("Name", text: $show.name)
                 TextField("Company", text: $show.company)
                 TextField("Venue", text: $show.venue)
+                TextField("Venue address", text: $show.venueAddress, axis: .vertical)
             }
             Section("Script") {
                 if let script = show.currentScript { ScriptSettings(script: script) }
                 ScriptImportButton(show: show)
             }
+            Section {
+                TitledNameList(items: $show.credits, titlePrompt: "Title (e.g. Director)", namePrompt: "Name")
+            } header: {
+                Text("Creative Team")
+            } footer: {
+                Text("Printed near the top of every report, in this order.")
+            }
+            Section {
+                Picker("Contact at the end of reports", selection: $show.reportContact) {
+                    Text("None").tag(nil as Contact?)
+                    ForEach(ContactCategory.allCases) { category in
+                        ForEach(show.contacts(in: category)) { Text($0.name).tag($0 as Contact?) }
+                    }
+                }
+                LogoPicker(show: show)
+            } header: {
+                Text("Reports")
+            } footer: {
+                Text("Reports end with “Please contact … with any questions or concerns.” and that person’s phone and email from Contacts.")
+            }
+            Section {
+                ForEach(show.runSegmentLabels.indices, id: \.self) { index in
+                    HStack {
+                        TextField("e.g. Act 1", text: Binding(
+                            get: { index < show.runSegmentLabels.count ? show.runSegmentLabels[index] : "" },
+                            set: { if index < show.runSegmentLabels.count { show.runSegmentLabels[index] = $0 } }))
+                        RemoveButton { show.runSegmentLabels.remove(at: index) }
+                    }
+                }
+                Button("Add Act or Intermission", systemImage: "plus") { show.runSegmentLabels.append("") }
+            } header: {
+                Text("Acts and Intermissions")
+            } footer: {
+                Text("Used for run times in new performance reports.")
+            }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// Chooses, shows, or removes the show's report logo. Images over 2 MB are refused to keep report emails small.
+private struct LogoPicker: View {
+    @Bindable var show: Show
+    @State private var isPicking = false
+    @State private var error: String?
+
+    static let maxBytes = 2_000_000
+
+    var body: some View {
+        HStack {
+            if let data = show.logoData, let image = PlatformImage(data: data) {
+                Image(platformImage: image).resizable().scaledToFit().frame(height: 50)
+                Spacer()
+                Button("Remove Logo", role: .destructive) { show.logoData = nil }
+            } else {
+                Text("Logo")
+                Spacer()
+            }
+            Button(show.logoData == nil ? "Choose Logo…" : "Replace…") { isPicking = true }
+        }
+        .fileImporter(isPresented: $isPicking, allowedContentTypes: [.image]) { result in
+            guard case .success(let url) = result else { return }
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            guard let data = try? Data(contentsOf: url), PlatformImage(data: data) != nil else {
+                error = "That file couldn't be read as an image."
+                return
+            }
+            guard data.count <= Self.maxBytes else {
+                error = "That image is larger than 2 MB. Please use a smaller version of the logo."
+                return
+            }
+            show.logoData = data
+        }
+        .alert("Can't Use This Logo", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(error ?? "")
+        }
     }
 }
 

@@ -19,6 +19,17 @@ import SwiftData
     /// When the show was moved to Trash; `nil` for active shows. See `Trash`.
     var deletedAt: Date?
 
+    // Report header and footer, shared by every report (M2 step 3)
+    var venueAddress: String = ""
+    /// Creative team lines, in order: "Playwright: Anton Chekhov", "Director: …".
+    var credits: [TitledName] = []
+    /// Optional logo printed at the top of reports (Decision 35).
+    @Attribute(.externalStorage) var logoData: Data?
+    /// Whose name, phone, and email close each report ("Please contact … with any questions").
+    var reportContact: Contact?
+    /// The show's acts and intermissions, copied into each new performance report (Decision 34).
+    var runSegmentLabels: [String] = ["Act 1", "Intermission", "Act 2"]
+
     @Relationship(deleteRule: .cascade, inverse: \Script.show) var scripts: [Script]? = []
     @Relationship(deleteRule: .cascade, inverse: \Cue.show) var cues: [Cue]? = []
     @Relationship(deleteRule: .cascade, inverse: \FrenchScene.show) var frenchScenes: [FrenchScene]? = []
@@ -27,6 +38,7 @@ import SwiftData
     @Relationship(deleteRule: .cascade, inverse: \RunSheetEntry.show) var runSheetEntries: [RunSheetEntry]? = []
     @Relationship(deleteRule: .cascade, inverse: \Contact.show) var contacts: [Contact]? = []
     @Relationship(deleteRule: .cascade, inverse: \DistributionList.show) var distributionLists: [DistributionList]? = []
+    @Relationship(deleteRule: .cascade, inverse: \Report.show) var reports: [Report]? = []
 
     init(name: String) { self.name = name }
 }

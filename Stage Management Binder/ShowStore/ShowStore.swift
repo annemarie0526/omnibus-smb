@@ -6,7 +6,8 @@ import SwiftData
 enum ShowStore {
     static let schema = Schema([Show.self, Script.self, Cue.self, FrenchScene.self,
                                 ShowScene.self, Prop.self, RunSheetEntry.self,
-                                Contact.self, MedicalNote.self, DistributionList.self, Recipient.self])
+                                Contact.self, MedicalNote.self, DistributionList.self, Recipient.self,
+                                Report.self, DepartmentNote.self])
 
     /// Local-only until M3, which switches `cloudKitDatabase` to `.automatic`.
     static func makeContainer(inMemory: Bool = false) throws -> ModelContainer {

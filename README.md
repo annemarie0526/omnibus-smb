@@ -19,7 +19,8 @@ A native iPad and Mac prompt book for stage managers: script, cues, and show pap
 | Calling view: forced dark, inverted page, large bottom buttons, screen stays awake | Done |
 | M2 step 1: act/scene list, props, preset list (built from props), run sheet linked to props | Built, awaiting review |
 | M2 step 2: contacts (cast, crew, design, production; medical notes hidden, PSM only) and distribution lists (To/Cc, extra addresses) | Built, awaiting review |
-| M2 steps 3–5: reports, preview and send, Daily Call | Not started |
+| M2 step 3: rehearsal and performance reports laid out like the owner's own, with in-app preview, calculated runtime, and report details in Show Info (creative team, logo, closing contact, acts) | Built, awaiting review |
+| M2 steps 4–5: PDF and email sending, Daily Call | Not started |
 
 ## Using it
 
@@ -29,6 +30,7 @@ A native iPad and Mac prompt book for stage managers: script, cues, and show pap
 4. Press **Call Show** (▶) to open the calling view.
 5. Use the section menu at the top of the window to open **Scenes**, **Props**, **Preset List**, or **Run Sheet**. Add the play's scenes first (1.1, 1.2…), then props (choose each one's preset scene), then run-sheet entries (tick the props each one uses). The preset list fills itself in from the props.
 6. In **Contacts**, use **+** and pick a category to add a person. In **Distribution Lists**, create a list, then use **Add to To** / **Add to Cc** to add a whole category or one person, or type another address.
+7. In **Show Info**, fill in the venue address, **Creative Team**, the contact who closes each report, an optional logo, and the show's acts and intermissions. Then open **Rehearsal Reports** or **Performance Reports** and press **+**. Type each section's notes one item per line, and switch to **Preview** to see the finished report.
 
 ## Project layout
 
@@ -36,6 +38,7 @@ A native iPad and Mac prompt book for stage managers: script, cues, and show pap
 Stage Management Binder/
   ShowStore/     SwiftData models, trash rules. No UI.
   ScriptEngine/  PDF import/validation, page numbering, page geometry, rendering. No UI.
+  ReportsEngine/ Report templates, time math, and report layout. No UI.
   AppUI/         SwiftUI views.
 ShowBinderTests/ Swift Testing unit tests.
 Docs/            Architecture and decision log.
@@ -45,6 +48,6 @@ See [Docs/Architecture.md](Docs/Architecture.md) and [Docs/Decisions.md](Docs/De
 
 ## Testing
 
-Run the **ShowBinderTests** scheme (⌘U). The tests cover script import, including password-protected PDFs, page numbering, page rotation geometry, line detection, trash retention and cascade deletes, script replacement, French scene resolution, cue ordering, persistence round trips, prop/preset/run-sheet cross-references (renames, unlinking on delete, ordering), and contacts and distribution lists (To/Cc addresses, email changes, removal on delete, medical-note storage).
+Run the **ShowBinderTests** scheme (⌘U). The tests cover script import, including password-protected PDFs, page numbering, page rotation geometry, line detection, trash retention and cascade deletes, script replacement, French scene resolution, cue ordering, persistence round trips, prop/preset/run-sheet cross-references (renames, unlinking on delete, ordering), and contacts and distribution lists (To/Cc addresses, email changes, removal on delete, medical-note storage), and reports (time reading, runtime, numbering, copy-forward, section order, and that medical notes never appear).
 
 Apple Pencil, the calling view in the dark, and full-show battery use need testing on a real device (brief §13).

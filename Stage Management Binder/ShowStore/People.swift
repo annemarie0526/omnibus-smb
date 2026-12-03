@@ -22,6 +22,8 @@ import SwiftData
     @Relationship(deleteRule: .cascade, inverse: \MedicalNote.contact) var medicalNote: MedicalNote?
     /// Removing a contact removes them from every distribution list.
     @Relationship(deleteRule: .cascade, inverse: \Recipient.contact) var recipients: [Recipient]? = []
+    /// Shows whose reports end with this person's contact details. Deleting the contact just clears it.
+    @Relationship(deleteRule: .nullify, inverse: \Show.reportContact) var reportContactFor: [Show]? = []
 
     var category: ContactCategory {
         get { ContactCategory(rawValue: categoryRaw) ?? .production }

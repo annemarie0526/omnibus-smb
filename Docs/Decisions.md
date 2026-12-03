@@ -20,8 +20,13 @@ Newest first. "Owner" means AnneMarie Giannandrea.
 | 36 | Distribution lists record which people are To and which are Cc | Owner |
 | 37 | Daily Call: parentheses around a character mean "may be needed, not required"; a character with no actor means the role isn't cast yet | Owner |
 | 38 | **Scope change:** the Daily Call joins M2 as its last step, using the owner's Three Sisters Daily Call as the template. (Not in the brief, which lists a "scheduling platform" as out of scope; a one-day call sheet is much smaller than that.) | Owner |
-| 39 | Non-cast contacts also get a role, labelled **Position** (e.g. "Sound Operator", "Director"), because reports list show personnel and the creative team by position. Cast keep **Character**. Refines Decision 27. | Claude, **needs owner confirmation** |
+| 39 | Non-cast contacts also get a role, labelled **Position** (e.g. "Sound Operator", "Director"), because reports list show personnel and the creative team by position. Cast keep **Character**. Refines Decision 27. | Claude; owner confirmed 2026-12-02 |
 | 40 | A distribution list links to contacts rather than copying addresses, so an email change reaches every list. An address on both To and Cc is sent only on To. Deleting a contact removes them from every list. | Claude |
+| 41 | Rehearsal and performance reports are one `Report` model with a kind, so each department note links to a single report. This replaces Decision 16's "two optional report relationships" on `DepartmentNote`. | Claude |
+| 42 | Report times are typed as text ("3:04 pm", "~5:15 pm"), as in the owner's reports. The app reads them for the runtime; seconds are optional ("3:04:10 pm"). | Claude |
+| 43 | In each report section, every line typed becomes a numbered item. Empty sections print the template's "Nothing today" text. | Claude |
+| 44 | A new report continues the numbering and copies the venue (and, for performances, Show Personnel) from the previous report of its kind. Notes, schedule, and timing always start empty. | Claude |
+| 45 | Show logos are limited to 2 MB to keep report emails small | Claude |
 
 ## 2026-12-02 — M1 review requests
 

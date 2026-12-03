@@ -4,7 +4,7 @@ The layers follow the brief (§10). Each layer may use the ones listed before it
 
 1. **ShowStore** (`Stage Management Binder/ShowStore`): SwiftData models and data rules. No UI.
 2. **ScriptEngine** (`Stage Management Binder/ScriptEngine`): PDF validation, page numbering, coordinate mapping, line detection, rendering. No UI.
-3. **ReportsEngine**: not started (M2).
+3. **ReportsEngine** (`Stage Management Binder/ReportsEngine`): report templates (section lists as data), reading typed times and calculating runtime, and laying a report out as a `ReportDocument` (a list of blocks). The in-app preview draws that document; step 4 adds PDF and email renderers for it, so all three match. No UI.
 4. **AppUI** (`Stage Management Binder/AppUI`): SwiftUI views.
 
 All three are folders in one app target for now. If they ever need stricter boundaries, they can become local Swift packages without code changes.
@@ -25,6 +25,11 @@ All three are folders in one app target for now. If they ever need stricter boun
 | `MedicalNote` | Medical/allergy notes, a separate record | text |
 | `DistributionList` | Named group of email recipients | name, recipients |
 | `Recipient` | One person on a list | contact (or extra email), isCc |
+| `Report` | A rehearsal or performance report (Decision 41) | kindRaw → `ReportKind`, number, date, venue, schedule, rehearsal times, performance personnel/house count/timing/run segments, next date, notes |
+| `DepartmentNote` | One report section's typed notes | sectionKey (from `ReportTemplate`), text |
+| `TitledName`, `ScheduleItem`, `RunSegment` (structs) | Rows stored inside `Show` and `Report` | title/name, time/text, label/duration |
+
+`Show` also holds the report header and footer: venue address, creative-team credits, logo, the closing contact, and the default acts/intermissions.
 
 - Every relationship from `Show` uses **cascade** delete, so deleting a show removes all of its data (F-013).
 - Props, presets, and the run sheet are linked by relationships, not copied text, so a rename shows everywhere. The preset list isn't stored: it's props grouped by preset scene. A prop's run-sheet position is the entries linked to it. Deleting a scene or prop only unlinks it (`.nullify`). See `ShowStore/Paperwork.swift`.
