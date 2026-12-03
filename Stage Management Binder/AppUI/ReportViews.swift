@@ -1,8 +1,7 @@
 import SwiftUI
 import SwiftData
 
-// Rehearsal and performance reports (M2 step 3): list, editor, and preview. The preview draws the same
-// `ReportDocument` that step 4 turns into the PDF and email.
+// Rehearsal and performance reports (M2 step 3): list and editor. Preview and Send are in ReportSending.swift.
 
 struct ReportListView: View {
     let show: Show
@@ -52,7 +51,7 @@ private struct ReportEditor: View {
         NavigationStack {
             Group {
                 if isPreviewing {
-                    ReportPreview(document: ReportDocument(report: report))
+                    PDFPreview(data: ReportRenderer.pdf(ReportDocument(report: report)))
                 } else {
                     form
                 }
@@ -68,6 +67,9 @@ private struct ReportEditor: View {
                 }
                 if isNew {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { context.delete(report); dismiss() } }
+                }
+                if let show = report.show {
+                    ToolbarItem(placement: .primaryAction) { SendMenu(show: show, document: ReportDocument(report: report)) }
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
@@ -216,73 +218,5 @@ struct RemoveButton: View {
     var body: some View {
         Button("Remove", systemImage: "minus.circle", role: .destructive, action: action)
             .labelStyle(.iconOnly).buttonStyle(.borderless)
-    }
-}
-
-/// Draws a `ReportDocument` as a white page, close to how the PDF will look.
-struct ReportPreview: View {
-    let document: ReportDocument
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(Array(document.blocks.enumerated()), id: \.offset) { _, block in
-                    view(for: block)
-                }
-            }
-            .frame(maxWidth: 612, alignment: .leading) // US Letter width in points
-            .padding(48)
-            .background(.white)
-            .foregroundStyle(.black)
-            .shadow(radius: 2)
-            .padding()
-        }
-        .background(Color.gray.opacity(0.2))
-        .environment(\.colorScheme, .light)
-    }
-
-    @ViewBuilder private func view(for block: ReportDocument.Block) -> some View {
-        switch block {
-        case .logo(let data):
-            if let image = PlatformImage(data: data) {
-                Image(platformImage: image).resizable().scaledToFit().frame(maxHeight: 80, alignment: .leading)
-            }
-        case .text(let text, let style):
-            Text(text).font(Self.font(style))
-        case .gap:
-            Spacer().frame(height: 12)
-        case .heading(let title, let note):
-            (Text(title).font(.headline) + Text(note.isEmpty ? "" : " (\(note))").font(.caption.bold()))
-                .padding(.top, 6)
-        case .numbered(let items):
-            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                HStack(alignment: .firstTextBaseline) {
-                    Text("\(index + 1).").frame(width: 24, alignment: .trailing)
-                    Text(item)
-                }
-                .padding(.leading, 12)
-            }
-        case .schedule(let items):
-            Grid(alignment: .leading, verticalSpacing: 1) {
-                ForEach(items, id: \.self) { item in
-                    GridRow {
-                        Text(item.time).frame(minWidth: 80, alignment: .leading)
-                        Text(item.text)
-                    }
-                }
-            }
-        }
-    }
-
-    private static func font(_ style: ReportDocument.Style) -> Font {
-        switch style {
-        case .showTitle: .title2.bold()
-        case .subtitle: .title3
-        case .reportTitle: .headline
-        case .emphasis: .body.italic()
-        case .body: .body
-        case .bold: .body.bold()
-        case .small: .callout
-        }
     }
 }

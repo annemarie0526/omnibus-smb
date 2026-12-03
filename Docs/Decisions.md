@@ -27,6 +27,8 @@ Newest first. "Owner" means AnneMarie Giannandrea.
 | 43 | In each report section, every line typed becomes a numbered item. Empty sections print the template's "Nothing today" text. | Claude |
 | 44 | A new report continues the numbering and copies the venue (and, for performances, Show Personnel) from the previous report of its kind. Notes, schedule, and timing always start empty. | Claude |
 | 45 | Show logos are limited to 2 MB to keep report emails small | Claude |
+| 46 | **Mac email:** macOS gives apps no way to set Cc on a new Mail message, so the Mac writes the email as a draft `.eml` file (marked unsent) and opens it in Mail, which shows it as a new message with To, Cc, subject, body, and PDF filled in. This is long-standing Mail behavior but not an Apple-documented feature; if it ever stops working, Share PDF still works. iPad uses Apple's Mail compose screen, which supports all of this directly. | Claude |
+| 47 | The report Preview shows the actual PDF that gets attached. The email body has the same text as HTML but no logo (the logo is in the PDF). | Claude |
 
 ## 2026-12-02 — M1 review requests
 

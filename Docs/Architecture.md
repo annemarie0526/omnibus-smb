@@ -4,7 +4,7 @@ The layers follow the brief (§10). Each layer may use the ones listed before it
 
 1. **ShowStore** (`Stage Management Binder/ShowStore`): SwiftData models and data rules. No UI.
 2. **ScriptEngine** (`Stage Management Binder/ScriptEngine`): PDF validation, page numbering, coordinate mapping, line detection, rendering. No UI.
-3. **ReportsEngine** (`Stage Management Binder/ReportsEngine`): report templates (section lists as data), reading typed times and calculating runtime, and laying a report out as a `ReportDocument` (a list of blocks). The in-app preview draws that document; step 4 adds PDF and email renderers for it, so all three match. No UI.
+3. **ReportsEngine** (`Stage Management Binder/ReportsEngine`): report templates (section lists as data), reading typed times and calculating runtime, and laying a report out as a `ReportDocument` (a list of blocks). `ReportRenderer` turns that document into a paginated US Letter PDF (Core Text) and an HTML email body, so the preview, attachment, and email always match. `MailDraft` gathers recipients, subject, body, and PDF, and can write itself as an unsent `.eml` for Mail on Mac (Decision 46). No UI; the Send menu and Mail screens live in `AppUI/ReportSending.swift`.
 4. **AppUI** (`Stage Management Binder/AppUI`): SwiftUI views.
 
 All three are folders in one app target for now. If they ever need stricter boundaries, they can become local Swift packages without code changes.

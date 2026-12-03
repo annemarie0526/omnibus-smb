@@ -517,6 +517,78 @@ func makePDF(lines: [String], password: String? = nil) throws -> Data {
         #expect(ReportDocument(report: report).title == "Test Show Rehearsal Report 20 - 2.26.26")
     }
 
+    /// A rehearsal report filled in like the owner's RR 20 (with made-up names).
+    func sampleReport() -> Report {
+        show.credits = [TitledName(title: "Playwright", name: "Pat Writer"), TitledName(title: "Director", name: "Dana Director")]
+        let psm = Contact(name: "Sam Manager", category: .production)
+        psm.phone = "(555) 010-0100"; psm.email = "sam@example.com"
+        context.insert(psm); psm.show = show; show.reportContact = psm
+        let r = show.newReport(.rehearsal, in: context)
+        r.number = 20; r.startTime = "6:00 pm"; r.endTime = "9:30 pm"
+        r.venueAddress = "100 Main Street"
+        r.scheduleNote = "adjusted from Daily Call"
+        r.schedule = [ScheduleItem(time: "6:00 pm", text: "Notes"), ScheduleItem(time: "7:09 pm", text: "Run start"),
+                      ScheduleItem(time: "9:30 pm", text: "End of Day")]
+        r.setNoteText("Rehearsal Recap: We started the day with notes, and then moved on to work several scenes to apply some of the more complex notes. We then started a run through.", for: "rehearsal", in: context)
+        r.setNoteText("Paper money for the 800 roubles, please.\nDiet ginger ale as the champagne.\nDecaf coffee is fine.", for: "props", in: context)
+        r.nextDate = Calendar.current.date(byAdding: .day, value: 2, to: r.date)
+        r.nextDetails = "2:00 pm – 5:30 pm"
+        return r
+    }
+
+    @Test func pdfContainsTheWholeReport() throws {
+        let document = ReportDocument(report: sampleReport())
+        let data = ReportRenderer.pdf(document)
+        let pdf = try #require(PDFDocument(data: data))
+        let text = (0..<pdf.pageCount).compactMap { pdf.page(at: $0)?.string }.joined(separator: "\n")
+        #expect(pdf.pageCount >= 2) // 14 sections don't fit on one page
+        for expected in ["Rehearsal Report 20", "Today’s Schedule", "Run start", "Diet ginger ale as the champagne.",
+                         "Miscellaneous", "Next Rehearsal:", "Please contact Sam Manager"] {
+            #expect(text.contains(expected), "missing \(expected)")
+        }
+    }
+
+    @Test func emailBodyHasTheReportTextSafelyEscaped() {
+        let report = sampleReport()
+        report.setNoteText("Use <b>real</b> tea & lemon", for: "misc", in: context)
+        let html = ReportRenderer.html(ReportDocument(report: report))
+        #expect(html.contains("<b>Props</b>"))
+        #expect(html.contains("<li>Diet ginger ale as the champagne.</li>"))
+        #expect(html.contains("<li>Use &lt;b&gt;real&lt;/b&gt; tea &amp; lemon</li>")) // typed text can't inject HTML
+        #expect(html.contains("Please contact Sam Manager"))
+    }
+
+    @Test func macMailDraftHasRecipientsBodyAndPDF() throws {
+        let document = ReportDocument(report: sampleReport())
+        let draft = MailDraft(document: document, to: ["ada@example.com", "ben@example.com"], cc: ["dee@example.com"])
+        let eml = try #require(String(data: draft.emlData(), encoding: .utf8))
+        #expect(eml.hasPrefix("X-Unsent: 1\r\n"))
+        #expect(eml.contains("\r\nTo: ada@example.com, ben@example.com\r\n"))
+        #expect(eml.contains("\r\nCc: dee@example.com\r\n"))
+        #expect(eml.contains("\r\nSubject: Test Show Rehearsal Report 20 - "))
+        #expect(eml.contains("Content-Type: application/pdf; name=\"\(draft.pdfFileName)\""))
+
+        // Both parts decode back to exactly what was put in.
+        let parts = eml.components(separatedBy: "Content-Transfer-Encoding: base64\r\n\r\n").dropFirst()
+            .map { Data(base64Encoded: $0.components(separatedBy: "\r\n--")[0], options: .ignoreUnknownCharacters) }
+        #expect(parts.count == 2)
+        #expect(parts.first.flatMap { $0.flatMap { String(data: $0, encoding: .utf8) } } == draft.htmlBody)
+        #expect(parts.last.flatMap { $0 } == draft.pdf)
+    }
+
+    @Test func draftLeavesOutEmptyCcAndEncodesNonASCIISubject() throws {
+        var draft = MailDraft(document: ReportDocument(report: sampleReport()), to: ["ada@example.com"], cc: [])
+        draft.subject = "Chekhov’s Report"
+        let eml = try #require(String(data: draft.emlData(), encoding: .utf8))
+        #expect(!eml.contains("\r\nCc:"))
+        #expect(eml.contains("Subject: =?utf-8?B?\(Data("Chekhov’s Report".utf8).base64EncodedString())?="))
+    }
+
+    @Test func fileNamesDropCharactersFileSystemsReject() {
+        #expect(MailDraft.fileName("Show: Act 1/2 - 2.26.26", extension: "pdf") == "Show- Act 1-2 - 2.26.26.pdf")
+        #expect(MailDraft.fileName("  ", extension: "eml") == "Report.eml")
+    }
+
     @Test func deletingReportDeletesItsNotes() throws {
         let report = show.newReport(.rehearsal, in: context)
         report.setNoteText("Note", for: "props", in: context)
