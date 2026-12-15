@@ -49,6 +49,7 @@ Stage Management Binder/
   ScriptEngine/  PDF import/validation, page numbering, page geometry, rendering. No UI.
   ReportsEngine/ Report templates, time math, and report layout. No UI.
   AppUI/         SwiftUI views.
+  AppIcon.icon/  App icon for Mac and iPad (Icon Composer file; open it in Icon Composer to edit).
 ShowBinderTests/ Swift Testing unit tests.
 Docs/            Architecture and decision log.
 ```

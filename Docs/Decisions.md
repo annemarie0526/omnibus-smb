@@ -2,6 +2,13 @@
 
 Newest first. "Owner" means AnneMarie Giannandrea.
 
+## 2026-12-15 — App icon (made in a separate session; renumbered from 54–55 on merge)
+
+| # | Decision | By |
+|---|---|---|
+| 68 | App icon: a ring-bound script page with a red "Q" cue marker on a navy background (concept A of three) | Owner |
+| 69 | The icon is one Icon Composer file (`AppIcon.icon`) shared by Mac and iPad, made of flat SVG layers so the system adds the glass, shadow, dark, and tinted looks | Claude |
+
 ## 2026-12-15 — M2 review, M3 planning
 
 | # | Decision | By |
