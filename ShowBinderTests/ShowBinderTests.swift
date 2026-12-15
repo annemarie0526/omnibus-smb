@@ -748,3 +748,223 @@ func makePDF(lines: [String], password: String? = nil) throws -> Data {
         }
     }
 }
+
+/// Blocking dots (M3 step 1).
+@MainActor @Suite struct BlockingTests {
+    let container: ModelContainer
+    var context: ModelContext { container.mainContext }
+    let show: Show
+
+    init() throws {
+        container = try ShowStore.makeContainer(inMemory: true)
+        show = Show(name: "Test Show")
+        container.mainContext.insert(show)
+    }
+
+    func character(_ name: String) -> ShowCharacter {
+        let character = ShowCharacter(name: name)
+        context.insert(character); character.show = show
+        character.ensureBlockingColor()
+        return character
+    }
+
+    @Test func newCharactersGetTheLeastUsedColor() {
+        let colors = (1...9).map { character("C\($0)").blockingColor }
+        #expect(colors.prefix(8) == BlockingColor.allCases.map { Optional($0) }[...])
+        #expect(colors[8] == .red)  // the palette repeats after 8
+    }
+
+    @Test func keepsAnExistingColor() {
+        let harpagon = character("Harpagon")
+        harpagon.blockingColor = .blue
+        harpagon.ensureBlockingColor()
+        #expect(harpagon.blockingColor == .blue)
+        #expect(character("Elise").blockingColor == .red)
+    }
+
+    @Test func dotsAreInScriptOrderPerPage() {
+        let late = show.addBlockingDot(at: ScriptLocation(pageIndex: 2, x: 0.1, y: 0.8), in: context)
+        let first = show.addBlockingDot(at: ScriptLocation(pageIndex: 1, x: 0.5, y: 0.5), in: context)
+        let early = show.addBlockingDot(at: ScriptLocation(pageIndex: 2, x: 0.9, y: 0.2), in: context)
+        #expect(show.sortedBlockingDots == [first, early, late])
+        #expect(show.blockingDots(onPage: 2) == [early, late])
+    }
+
+    @Test func stageAreaRoundTripsAndUnknownValuesFallBackToCenter() {
+        let dot = show.addBlockingDot(at: ScriptLocation(), in: context)
+        dot.stageArea = .downLeft
+        #expect(dot.stageAreaRaw == "DSL")
+        dot.stageAreaRaw = "OFFSTAGE"
+        #expect(dot.stageArea == .center)
+        #expect(Set(StageArea.groundPlan.joined()) == Set(StageArea.allCases))
+    }
+
+    @Test func deletingACharacterKeepsItsDots() throws {
+        let valere = character("Valère")
+        let dot = show.addBlockingDot(at: ScriptLocation(pageIndex: 0, x: 0.2, y: 0.3, lineText: "VALERE Elise"), in: context)
+        dot.character = valere
+        try context.save()
+        context.delete(valere)
+        try context.save()
+        #expect(show.blockingDots?.count == 1)
+        #expect(dot.character == nil)
+        #expect(dot.location.lineText == "VALERE Elise")
+    }
+
+    @Test func deletingTheShowDeletesItsDots() throws {
+        let dot = show.addBlockingDot(at: ScriptLocation(), in: context)
+        dot.character = character("Cléante")
+        try context.save()
+        context.delete(show)
+        try context.save()
+        #expect(try context.fetchCount(FetchDescriptor<BlockingDot>()) == 0)
+    }
+}
+
+/// Line notes (M3 step 2), using rows from the owner's Cherry Orchard sheet. Actor names are made up.
+@MainActor @Suite struct LineNoteTests {
+    let container: ModelContainer
+    var context: ModelContext { container.mainContext }
+    let show: Show
+
+    init() throws {
+        container = try ShowStore.makeContainer(inMemory: true)
+        show = Show(name: "The Cherry Orchard")
+        container.mainContext.insert(show)
+    }
+
+    func character(_ name: String, actor: String? = nil, email: String = "") -> ShowCharacter {
+        let character = ShowCharacter(name: name)
+        context.insert(character); character.show = show
+        if let actor {
+            let contact = Contact(name: actor, category: .cast)
+            contact.email = email
+            context.insert(contact); contact.show = show
+            character.actor = contact
+        }
+        return character
+    }
+
+    func note(_ character: ShowCharacter?, page: Int, y: Double, _ type: LineNoteType, _ details: String = "",
+              line: String = "A line.", sent: Date? = nil) -> LineNote {
+        let note = show.addLineNote(at: ScriptLocation(pageIndex: page, x: 0.5, y: y, lineText: line), type: type,
+                                    character: character, scene: nil, details: details, correctLine: line, in: context)
+        note.sentAt = sent
+        return note
+    }
+
+    @Test func typesMatchTheOwnersKey() {
+        #expect(LineNoteType.allCases.map(\.rawValue) == ["D", "A", "P", "S", "R", "Rv", "L"])
+        #expect(LineNoteType.calledLine.name == "Called Line")
+        let note = LineNote(location: ScriptLocation(), type: .dropped)
+        note.typeRaw = "X"
+        #expect(note.type == .review)
+    }
+
+    @Test func correctLineStartsAsTheTappedLine() {
+        let note = LineNote(location: ScriptLocation(lineText: "Leoníd Andréich isn’t here yet."), type: .replaced)
+        #expect(note.correctLine == "Leoníd Andréich isn’t here yet.")
+    }
+
+    @Test func batchesHoldOnlyUnsentNotesPerActorInScriptOrder() {
+        let firs = character("Firs", actor: "Tom Actor", email: "tom@example.com")
+        let late = note(firs, page: 10, y: 0.8, .replaced, "were for would")
+        let early = note(firs, page: 10, y: 0.2, .dropped, "about")
+        _ = note(firs, page: 7, y: 0.5, .skipped, sent: .now)
+        let batches = show.unsentLineNoteBatches
+        #expect(batches.count == 1)
+        #expect(batches.first?.notes == [early, late])
+        #expect(batches.first?.problem == nil)
+    }
+
+    @Test func actorWithTwoRolesGetsOneBatch() {
+        let station = character("Stationmaster", actor: "Sam Actor", email: "sam@example.com")
+        let beggar = ShowCharacter(name: "Beggar")
+        context.insert(beggar); beggar.show = show
+        beggar.actor = station.actor
+        _ = note(station, page: 30, y: 0.1, .calledLine)
+        _ = note(beggar, page: 20, y: 0.1, .added)
+        let batches = show.unsentLineNoteBatches
+        #expect(batches.count == 1)
+        #expect(batches.first?.characterNames == "Beggar/Stationmaster")
+        #expect(LineNoteEmail(batch: batches[0], show: show).showsCharacter)
+    }
+
+    @Test func uncastAndEmaillessActorsAreFlagged() {
+        _ = note(character("Yasha"), page: 1, y: 0.1, .dropped)
+        _ = note(character("Varya", actor: "Claudia Actor"), page: 1, y: 0.2, .dropped)
+        _ = note(nil, page: 1, y: 0.3, .dropped)
+        let batches = show.unsentLineNoteBatches
+        #expect(batches.map(\.characterNames) == ["Varya", "Yasha"])
+        #expect(batches[0].problem == "Claudia Actor has no email address in Contacts.")
+        #expect(batches[1].problem?.hasPrefix("Not cast") == true)
+    }
+
+    @Test func markingSentRemovesNotesFromTheNextEmail() {
+        let lopakhin = character("Lopakhin", actor: "Dee Actor", email: "dee@example.com")
+        _ = note(lopakhin, page: 2, y: 0.1, .replaced)
+        show.unsentLineNoteBatches.forEach { $0.markSent() }
+        #expect(show.unsentLineNoteBatches.isEmpty)
+        let next = note(lopakhin, page: 3, y: 0.1, .added)
+        #expect(show.unsentLineNoteBatches.first?.notes == [next])
+    }
+
+    @Test func emailLooksLikeTheActorTab() throws {
+        let script = Script(fileName: "s.pdf", pdfData: Data(), pageCount: 60, pageOffset: 2)
+        context.insert(script); script.show = show
+        let scene = ShowScene(number: "3.7")
+        context.insert(scene); scene.show = show
+        let firs = character("Firs", actor: "Tom Actor", email: " tom@example.com ")
+        let n = note(firs, page: 42, y: 0.1, .replaced, "Isn't here yet with <hasn't> arrived yet", line: "Leoníd Andréich isn’t here yet.")
+        n.scene = scene
+        let batch = try #require(show.unsentLineNoteBatches.first)
+        let date = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 2, day: 27, hour: 22)))
+        let email = LineNoteEmail(batch: batch, show: show, date: date)
+        #expect(email.title == "Firs's Line Notes")
+        #expect(email.subject.hasPrefix("The Cherry Orchard - Line Notes February"))
+        #expect(email.rows == [.init(character: "Firs", scene: "3.7", page: "41", type: "R",
+                                     description: "Isn't here yet with <hasn't> arrived yet", correctLine: "Leoníd Andréich isn’t here yet.")])
+        #expect(!email.showsCharacter)
+        #expect(email.html.contains("&lt;hasn't&gt;"))
+        #expect(email.html.contains("Called Line"))
+        let draft = email.draft(to: "tom@example.com")
+        #expect(draft.to == ["tom@example.com"] && draft.cc.isEmpty)
+        #expect(draft.pdfFileName == "The Cherry Orchard - Firs's Line Notes - 2.27.26.pdf")
+        let pdfData = try #require(draft.pdf)
+        let pdf = try #require(PDFDocument(data: pdfData))
+        let text = try #require(pdf.string)
+        for expected in ["Firs's Line Notes", "Called Line", "Correct Line", "3.7", "41", "<hasn't>", "Leoníd Andréich isn’t here yet."] {
+            #expect(text.contains(expected), "PDF is missing \(expected)")
+        }
+    }
+
+    @Test func longPDFRepeatsTheHeaderOnEveryPage() throws {
+        let firs = character("Firs", actor: "Tom Actor", email: "tom@example.com")
+        for i in 0..<60 {
+            _ = note(firs, page: i, y: 0.5, .replaced, "Description number \(i) that runs long enough to wrap onto a second line in its column",
+                     line: "Correct line number \(i), also long enough that it may need to wrap inside the table cell.")
+        }
+        let batch = try #require(show.unsentLineNoteBatches.first)
+        let pdf = try #require(PDFDocument(data: LineNotePDF.pdf(LineNoteEmail(batch: batch, show: show))))
+        #expect(pdf.pageCount > 2)
+        for index in 0..<pdf.pageCount {
+            #expect(pdf.page(at: index)?.string?.contains("Correct Line") == true, "page \(index + 1) has no header")
+        }
+        let all = try #require(pdf.string)
+        #expect(all.contains("Description number 0 ") && all.contains("Description number 59 "))
+        #expect(pdf.page(at: 0)?.bounds(for: .mediaBox).width == 792) // landscape
+    }
+
+    @Test func deletingACharacterKeepsNotesAndDeletingTheShowRemovesThem() throws {
+        let anya = character("Anya")
+        let kept = note(anya, page: 1, y: 0.1, .dropped)
+        try context.save()
+        context.delete(anya)
+        try context.save()
+        #expect(kept.character == nil)
+        #expect(show.lineNotes?.count == 1)
+        context.delete(show)
+        try context.save()
+        #expect(try context.fetchCount(FetchDescriptor<LineNote>()) == 0)
+    }
+}

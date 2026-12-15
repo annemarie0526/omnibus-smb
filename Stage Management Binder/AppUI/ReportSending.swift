@@ -52,8 +52,9 @@ struct ReportPDF: Transferable {
 nonisolated enum ReportFiles {
     static func write(_ data: Data, named name: String) throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appending(path: "Reports", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appending(path: name)
+        // `name` may include a subfolder ("<uuid>/Draft.eml").
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try data.write(to: url, options: .atomic)
         return url
     }
@@ -111,28 +112,42 @@ struct SendMenu: View {
     }
 
     #if os(macOS)
-    /// Writes the draft as an .eml file and opens it in Mail as a new message (Decision 46).
     private func openInMail(_ draft: MailDraft) {
-        guard let mail = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.mail") else {
-            problem = "The Mail app wasn’t found. Use Share PDF instead."
-            return
-        }
-        do {
-            let url = try ReportFiles.write(draft.emlData(), named: MailDraft.fileName(draft.subject, extension: "eml"))
-            NSWorkspace.shared.open([url], withApplicationAt: mail, configuration: NSWorkspace.OpenConfiguration()) { _, error in
-                if let error { Task { @MainActor in problem = "Mail couldn’t open the draft: \(error.localizedDescription)" } }
-            }
-        } catch {
-            problem = "The draft couldn’t be saved: \(error.localizedDescription)"
-        }
+        MacMail.open([draft]) { problem = $0 }
     }
     #endif
 }
 
+#if os(macOS)
+enum MacMail {
+    /// Writes each draft as an .eml file and opens them in Mail as new messages (Decision 46).
+    /// Calls `failed` with a message if something goes wrong.
+    static func open(_ drafts: [MailDraft], failed: @escaping @MainActor (String) -> Void) {
+        guard let mail = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.mail") else {
+            failed("The Mail app wasn’t found.")
+            return
+        }
+        do {
+            let urls = try drafts.map { draft in
+                // A UUID folder per draft keeps same-subject drafts (one per actor) from overwriting each other.
+                try ReportFiles.write(draft.emlData(), named: "\(UUID().uuidString)/" + MailDraft.fileName(draft.subject, extension: "eml"))
+            }
+            NSWorkspace.shared.open(urls, withApplicationAt: mail, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+                if let error { Task { @MainActor in failed("Mail couldn’t open the draft: \(error.localizedDescription)") } }
+            }
+        } catch {
+            failed("The draft couldn’t be saved: \(error.localizedDescription)")
+        }
+    }
+}
+#endif
+
 #if os(iOS)
 /// Apple's Mail compose screen, filled in from a `MailDraft`. The person reviews it and taps Send.
-private struct MailComposer: UIViewControllerRepresentable {
+struct MailComposer: UIViewControllerRepresentable {
     let draft: MailDraft
+    /// Called with `true` if the message was sent (or queued in the outbox), `false` if cancelled or saved as a draft.
+    var onFinish: (Bool) -> Void = { _ in }
     @Environment(\.dismiss) private var dismiss
 
     func makeUIViewController(context: Context) -> MFMailComposeViewController {
@@ -148,15 +163,23 @@ private struct MailComposer: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: MFMailComposeViewController, context: Context) {}
 
-    func makeCoordinator() -> Coordinator { Coordinator(dismiss: dismiss) }
+    func makeCoordinator() -> Coordinator { Coordinator(dismiss: dismiss, onFinish: onFinish) }
 
     final class Coordinator: NSObject, MFMailComposeViewControllerDelegate {
         let dismiss: DismissAction
-        init(dismiss: DismissAction) { self.dismiss = dismiss }
+        let onFinish: (Bool) -> Void
+        init(dismiss: DismissAction, onFinish: @escaping (Bool) -> Void) {
+            self.dismiss = dismiss
+            self.onFinish = onFinish
+        }
 
         nonisolated func mailComposeController(_ controller: MFMailComposeViewController,
                                                didFinishWith result: MFMailComposeResult, error: Error?) {
-            Task { @MainActor in dismiss() }
+            let sent = result == .sent
+            Task { @MainActor in
+                onFinish(sent)
+                dismiss()
+            }
         }
     }
 }

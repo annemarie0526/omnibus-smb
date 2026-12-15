@@ -7,7 +7,9 @@ import PDFKit
 struct ScriptReaderView: View {
     /// What a tap on the page does.
     enum Mode: Equatable {
-        case reading, standby, go(standby: ScriptLocation), sceneStart
+        case reading, standby, go(standby: ScriptLocation), sceneStart, blockingDot
+        /// Stays on until Done, so a run's notes can be taken one tap after another.
+        case lineNotes
 
         var instruction: String? {
             switch self {
@@ -15,6 +17,8 @@ struct ScriptReaderView: View {
             case .standby: "Tap where the standby is called."
             case .go: "Now tap where the GO is called. You can change pages first."
             case .sceneStart: "Tap where the French scene starts."
+            case .blockingDot: "Tap next to the line for the blocking dot."
+            case .lineNotes: "Line notes: tap each line that was missed."
             }
         }
     }
@@ -31,6 +35,11 @@ struct ScriptReaderView: View {
     @State private var sceneStart: ScriptLocation?
     @State private var sceneNumber = ""
     @State private var isCalling = false
+    @State private var editingDot: Editing<BlockingDot>?
+    @State private var pendingNote: PendingLineNote?
+    /// Carried from one line note to the next, since a run's notes come in runs of the same scene and actor.
+    @State private var noteCharacter: ShowCharacter?
+    @State private var noteScene: ShowScene?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -41,7 +50,11 @@ struct ScriptReaderView: View {
                         ScriptPageView(show: show, page: page, pageIndex: pageIndex,
                                        onTap: mode == .reading ? nil : { place($0) },
                                        onAddCue: { mode = .go(standby: $0) },
-                                       onAddScene: { sceneStart = $0 })
+                                       onAddScene: { sceneStart = $0 },
+                                       onAddDot: { addDot(at: $0) },
+                                       onAddLineNote: { pendingNote = PendingLineNote(location: $0) },
+                                       onEditDot: mode == .reading ? { editingDot = Editing(record: $0, isNew: false) } : nil,
+                                       onMoveDot: { $0.location = $1 })
                             .frame(width: geo.size.width * clampZoom(zoom * pinch))
                     }
                     .gesture(MagnifyGesture()
@@ -65,11 +78,17 @@ struct ScriptReaderView: View {
                 Menu("Add", systemImage: "plus") {
                     Button("Cue") { mode = .standby }
                     Button("French Scene Start") { mode = .sceneStart }
+                    Button("Blocking Dot") { mode = .blockingDot }
+                    Button("Line Notes") { mode = .lineNotes }
                 }
                 Button("Call Show", systemImage: "play.circle") { isCalling = true }
             }
         }
         .sheet(item: $newCue) { CueEditor(cue: $0, pageOffset: script.pageOffset, isNew: true) }
+        .sheet(item: $editingDot) { BlockingDotEditor(dot: $0.record, isNew: $0.isNew) }
+        .sheet(item: $pendingNote) {
+            LineNoteEntry(show: show, location: $0.location, character: $noteCharacter, scene: $noteScene)
+        }
         .alert("French Scene Number", isPresented: Binding(get: { sceneStart != nil }, set: { if !$0 { sceneStart = nil } })) {
             TextField("Number", text: $sceneNumber)
             Button("Add", action: addScene)
@@ -88,7 +107,7 @@ struct ScriptReaderView: View {
             Spacer()
             if let instruction = mode.instruction {
                 Text(instruction).bold()
-                Button("Cancel") { mode = .reading }
+                Button(mode == .lineNotes ? "Done" : "Cancel") { mode = .reading }
             }
         }
         .padding(.horizontal).padding(.vertical, 6)
@@ -109,7 +128,16 @@ struct ScriptReaderView: View {
         case .sceneStart:
             sceneStart = location
             mode = .reading
+        case .blockingDot:
+            addDot(at: location)
+            mode = .reading
+        case .lineNotes:
+            pendingNote = PendingLineNote(location: location)
         }
+    }
+
+    private func addDot(at location: ScriptLocation) {
+        editingDot = Editing(record: show.addBlockingDot(at: location, in: context), isNew: true)
     }
 
     private func addScene() {

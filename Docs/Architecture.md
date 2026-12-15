@@ -9,7 +9,7 @@ The layers follow the brief (§10). Each layer may use the ones listed before it
 
 All three are folders in one app target for now. If they ever need stricter boundaries, they can become local Swift packages without code changes.
 
-## Data model (M1, M2)
+## Data model (M1, M2, M3)
 
 | Model | Purpose | Key fields |
 |---|---|---|
@@ -27,7 +27,11 @@ All three are folders in one app target for now. If they ever need stricter boun
 | `Recipient` | One person on a list | contact (or extra email), isCc |
 | `Report` | A rehearsal or performance report (Decision 41) | kindRaw → `ReportKind`, number, date, venue, schedule, rehearsal times, performance personnel/house count/timing/run segments, next date, notes |
 | `DepartmentNote` | One report section's typed notes | sectionKey (from `ReportTemplate`), text |
-| `ShowCharacter` | A role in the play (Decision 49) | name, actor (cast `Contact`, optional) |
+| `ShowCharacter` | A role in the play (Decision 49) | name, actor (cast `Contact`, optional), colorRaw → `BlockingColor` |
+| `BlockingDot` | A stage-position dot on a script page (F-003) | location (`ScriptLocation`; its lineText is the tied line), stageAreaRaw → `StageArea`, character (`.nullify`, Decision 60) |
+| `LineNote` | A line note (F-014, Decision 62) | location, typeRaw → `LineNoteType` (D, A, P, S, R, Rv, L), details, correctLine, date, actorReviewed, sentAt, character, scene (both `.nullify`) |
+
+`Show.unsentLineNoteBatches` groups unsent notes by actor (`LineNoteBatch`); `ReportsEngine/LineNoteEmail.swift` turns a batch into the email (HTML table), and `LineNotePDF.swift` draws the attached PDF as a ruled landscape table with the header repeated per page (Decision 67). `AppUI/ReportSending.swift` holds the shared Mail code: `MailComposer` (iPad) and `MacMail` (Mac, Decision 46).
 | `DailyCall` | One day's call (Decision 38) | date, location, notes, blocks |
 | `CallBlock` | A rehearsal block, costume fitting, or crew call | kindRaw → `CallBlockKind`, time, scene, pages, activity, sequence, entries |
 | `CallEntry` | One person called in a block | character or crew contact, isOptional (printed in parentheses) |

@@ -41,6 +41,8 @@ import SwiftData
     @Relationship(deleteRule: .cascade, inverse: \Report.show) var reports: [Report]? = []
     @Relationship(deleteRule: .cascade, inverse: \ShowCharacter.show) var characters: [ShowCharacter]? = []
     @Relationship(deleteRule: .cascade, inverse: \DailyCall.show) var dailyCalls: [DailyCall]? = []
+    @Relationship(deleteRule: .cascade, inverse: \BlockingDot.show) var blockingDots: [BlockingDot]? = []
+    @Relationship(deleteRule: .cascade, inverse: \LineNote.show) var lineNotes: [LineNote]? = []
 
     init(name: String) { self.name = name }
 }

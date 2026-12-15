@@ -5,14 +5,14 @@ import UniformTypeIdentifiers
 /// One show's binder, split into sections picked from a menu in the toolbar.
 struct ShowDetailView: View {
     enum BinderSection: String {
-        case script = "Script", cues = "Cues", frenchScenes = "French Scenes"
+        case script = "Script", cues = "Cues", frenchScenes = "French Scenes", blocking = "Blocking", lineNotes = "Line Notes"
         case scenes = "Scenes", props = "Props", presets = "Preset List", runSheet = "Run Sheet"
         case contacts = "Contacts", characters = "Characters", distribution = "Distribution Lists"
         case dailyCalls = "Daily Calls", rehearsalReports = "Rehearsal Reports", performanceReports = "Performance Reports"
         case info = "Show Info"
 
         /// Menu groups, separated by dividers.
-        static let groups: [[Self]] = [[.script, .cues, .frenchScenes], [.scenes, .props, .presets, .runSheet],
+        static let groups: [[Self]] = [[.script, .cues, .frenchScenes, .blocking, .lineNotes],[.scenes, .props, .presets, .runSheet],
                                        [.contacts, .characters, .distribution],
                                        [.dailyCalls, .rehearsalReports, .performanceReports], [.info]]
     }
@@ -37,6 +37,8 @@ struct ShowDetailView: View {
                 }
             case .cues: CueListView(show: show)
             case .frenchScenes: FrenchSceneListView(show: show)
+            case .blocking: BlockingListView(show: show)
+            case .lineNotes: LineNoteListView(show: show)
             case .scenes: SceneListView(show: show)
             case .props: PropListView(show: show)
             case .presets: PresetListView(show: show)

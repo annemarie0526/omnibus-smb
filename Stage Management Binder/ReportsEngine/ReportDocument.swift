@@ -132,7 +132,7 @@ extension ReportDocument {
     }
 
     /// "2.26.26", as in the owner's file names.
-    static func shortDate(_ date: Date) -> String {
+    nonisolated static func shortDate(_ date: Date) -> String {
         let parts = Calendar.current.dateComponents([.month, .day, .year], from: date)
         return "\(parts.month ?? 0).\(parts.day ?? 0).\(String(format: "%02d", (parts.year ?? 0) % 100))"
     }

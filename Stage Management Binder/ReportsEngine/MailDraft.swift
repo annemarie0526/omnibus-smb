@@ -22,6 +22,16 @@ nonisolated struct MailDraft: Sendable {
         pdfFileName = Self.fileName(document.title, extension: "pdf")
     }
 
+    /// An email built from parts, e.g. line notes (Decision 65).
+    init(to: [String], cc: [String], subject: String, htmlBody: String, pdf: Data? = nil, pdfTitle: String? = nil) {
+        self.to = to
+        self.cc = cc
+        self.subject = subject
+        self.htmlBody = htmlBody
+        self.pdf = pdf
+        pdfFileName = Self.fileName(pdfTitle ?? subject, extension: "pdf")
+    }
+
     static func fileName(_ title: String, extension ext: String) -> String {
         let cleaned = title.components(separatedBy: CharacterSet(charactersIn: "/\\:?%*|\"<>")).joined(separator: "-")
             .trimmingCharacters(in: .whitespaces)

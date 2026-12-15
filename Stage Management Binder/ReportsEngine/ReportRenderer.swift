@@ -114,7 +114,7 @@ nonisolated enum ReportRenderer {
         return style
     }
 
-    private static func cgImage(_ data: Data) -> CGImage? {
+    static func cgImage(_ data: Data) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }

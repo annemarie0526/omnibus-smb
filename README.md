@@ -6,7 +6,7 @@ A native iPad and Mac prompt book for stage managers: script, cues, and show pap
 - **Storage:** SwiftData, local only for now. CloudKit sync arrives in M3.
 - **Dependencies:** none outside Apple's SDK.
 
-## Status: M1 Foundation (approved 2026-12-02); M2 Core paperwork built (all 5 steps), awaiting review
+## Status: M1 approved 2026-12-02; M2 approved 2026-12-15; M3 Annotation and sync in progress (steps 1–2 built, awaiting review)
 
 | Feature | State |
 |---|---|
@@ -17,11 +17,15 @@ A native iPad and Mac prompt book for stage managers: script, cues, and show pap
 | Cues (number, type, note, standby point, GO point) placed by tapping the script, from the + menu or a right-click / long press | Done |
 | Cue list and French scene list, as separate views | Done |
 | Calling view: forced dark, inverted page, large bottom buttons, screen stays awake | Done |
-| M2 step 1: act/scene list, props, preset list (built from props), run sheet linked to props | Built, awaiting review |
-| M2 step 2: contacts (cast, crew, design, production; medical notes hidden, PSM only) and distribution lists (To/Cc, extra addresses) | Built, awaiting review |
-| M2 step 3: rehearsal and performance reports laid out like the owner's own, with in-app preview, calculated runtime, and report details in Show Info (creative team, logo, closing contact, acts) | Built, awaiting review |
-| M2 step 4: report PDF (preview shows the real PDF), Send menu that opens a Mail draft per distribution list (To, Cc, subject, report text in the body, PDF attached), Share PDF | Built, awaiting review |
-| M2 step 5: Characters list (with who plays each), "Called as" (Mr./Ms./Mx.) for cast, Daily Calls with rehearsal blocks, costume fittings, crew calls, and notes, sent as email text | Built, awaiting review |
+| M2 step 1: act/scene list, props, preset list (built from props), run sheet linked to props | Done |
+| M2 step 2: contacts (cast, crew, design, production; medical notes hidden, PSM only) and distribution lists (To/Cc, extra addresses) | Done |
+| M2 step 3: rehearsal and performance reports laid out like the owner's own, with in-app preview, calculated runtime, and report details in Show Info (creative team, logo, closing contact, acts) | Done |
+| M2 step 4: report PDF (preview shows the real PDF), Send menu that opens a Mail draft per distribution list (To, Cc, subject, report text in the body, PDF attached), Share PDF | Done |
+| M2 step 5: Characters list (with who plays each), "Called as" (Mr./Ms./Mx.) for cast, Daily Calls with rehearsal blocks, costume fittings, crew calls, and notes, sent as email text | Done |
+| M3 step 1: blocking dots (character color, one of 9 stage areas, tied to a script line, drag to move) and a Blocking list | Built, awaiting review |
+| M3 step 2: line notes in the owner's format (7-code key), quick entry from the script, per-character list with "actor reviewed" ticks, daily email of new notes to each actor (table in the email plus an attached PDF) | Built, awaiting review |
+| M3 step 3: Apple Pencil handwriting with recognition (iPad) | Not started |
+| M3 step 4: iCloud sync between the owner's iPad and Mac | Waiting on the paid developer account |
 
 ## Using it
 
@@ -34,6 +38,8 @@ A native iPad and Mac prompt book for stage managers: script, cues, and show pap
 7. In **Show Info**, fill in the venue address, **Creative Team**, the contact who closes each report, an optional logo, and the show's acts and intermissions. Then open **Rehearsal Reports** or **Performance Reports** and press **+**. Type each section's notes one item per line, and switch to **Preview** to see the finished report.
 8. To send a report, open it and choose **Send ▸ Email to <list>…**. Mail opens a new message with the list's To and Cc addresses, the subject, the report text, and the PDF attached; review it and press Send. **Send ▸ Share PDF…** shares the PDF any other way (AirDrop, Files, Messages). The Mail app needs an email account set up.
 9. For Daily Calls: set **Called as** (Ms., Mr., Mx.) on cast contacts, then add the play's roles in **Characters** and pick who plays each. In **Daily Calls**, press **+** (the date starts as tomorrow), then **Add** rehearsal blocks, costume fittings, or crew calls. In each block, set each person to **Called** or **May be needed** (printed in parentheses). **Send ▸ Email to <list>…** puts the call in the email body.
+10. For blocking: in **Script**, choose **+ ▸ Blocking Dot** and tap beside the line (or right-click / long press ▸ **Add Blocking Dot Here**). Pick the character and the stage area (the grid is a ground plan seen from the house: upstage at the top, stage right on the left). Drag a dot to move it, tap it to edit or delete it. **Blocking** in the section menu lists every dot in script order. Change a character's dot color in **Characters**.
+11. For line notes: make sure each character is cast (in **Characters**) and the actor has an email (in **Contacts**). During a run, in **Script** choose **+ ▸ Line Notes**. Tap each line that was missed; pick the character and act/scene (they stay set for the next note), fix the correct line if needed, optionally type a description, then tap the type (D, A, P, S, R, Rv, L) to save. Press **Done** when the run is over. **Line Notes** in the section menu lists notes by character in script order; tap the circle when the actor has reviewed a note. After rehearsal, press **Email New Notes…** ▸ **Create Emails**: Mail opens one message per actor with only their new notes in the email and as an attached PDF; review and send each.
 
 ## Project layout
 
@@ -51,7 +57,7 @@ See [Docs/Architecture.md](Docs/Architecture.md) and [Docs/Decisions.md](Docs/De
 
 ## Testing
 
-Run the **ShowBinderTests** scheme (⌘U). The tests cover script import, including password-protected PDFs, page numbering, page rotation geometry, line detection, trash retention and cascade deletes, script replacement, French scene resolution, cue ordering, persistence round trips, prop/preset/run-sheet cross-references (renames, unlinking on delete, ordering), and contacts and distribution lists (To/Cc addresses, email changes, removal on delete, medical-note storage), and reports (time reading, runtime, numbering, copy-forward, section order, and that medical notes never appear), and sending (the PDF contains the whole report, the email body escapes typed text, and the Mac Mail draft carries To, Cc, subject, body, and PDF intact), and Daily Calls (layout matching the owner's sample, called names, optional parentheses, uncast roles, subject line, no attachment).
+Run the **ShowBinderTests** scheme (⌘U). The tests cover script import, including password-protected PDFs, page numbering, page rotation geometry, line detection, trash retention and cascade deletes, script replacement, French scene resolution, cue ordering, persistence round trips, prop/preset/run-sheet cross-references (renames, unlinking on delete, ordering), and contacts and distribution lists (To/Cc addresses, email changes, removal on delete, medical-note storage), and reports (time reading, runtime, numbering, copy-forward, section order, and that medical notes never appear), and sending (the PDF contains the whole report, the email body escapes typed text, and the Mac Mail draft carries To, Cc, subject, body, and PDF intact), and Daily Calls (layout matching the owner's sample, called names, optional parentheses, uncast roles, subject line, no attachment), and blocking dots (color assignment, script order, stage areas, dots kept when a character is deleted and removed with the show), and line notes (the owner's type key, one email per actor with only unsent notes in script order, two roles in one email, uncast or email-less actors flagged, email layout and escaping, and a PDF that holds every note with the header on every page).
 
 Sending an email for real can't be automated; try it by hand on a Mac and an iPad with Mail set up.
 

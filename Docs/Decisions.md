@@ -2,6 +2,25 @@
 
 Newest first. "Owner" means AnneMarie Giannandrea.
 
+## 2026-12-15 — M2 review, M3 planning
+
+| # | Decision | By |
+|---|---|---|
+| 54 | M2 approved; start M3 (Annotation and sync) | Owner |
+| 55 | M3 build order: blocking dots, then line notes, then Apple Pencil handwriting. CloudKit sync comes last because it needs the paid developer account (expected about a week from now). | Owner |
+| 56 | Each blocking dot stores one of 9 stage areas (DSL, DC, DSR, CSL, CS, CSR, USL, UC, USR), shown next to the dot | Owner |
+| 57 | Line notes will follow the owner's own line-notes layout (sample to be provided before that step) | Owner |
+| 58 | Until the developer account is active, testing on the owner's iPad uses a free Apple ID ("Personal Team"). Apps installed that way stop opening after 7 days and must be reinstalled from Xcode. | Claude |
+| 59 | Each character has a blocking color from a fixed palette of 8 (red, orange, green, teal, blue, indigo, purple, pink). New characters get the least-used color; it can be changed in Characters. Colors repeat past 8 characters, so each dot also shows the character's name and stage area. | Claude |
+| 60 | Deleting a character keeps its blocking dots, shown gray as "No character", so blocking is never lost by accident | Claude |
+| 61 | A dot is tied to the script line beside it. Dragging a dot re-reads that line. Dots are hidden in the calling view so it shows only cues. | Claude |
+| 62 | Line notes follow the owner's sample ("Line Notes (Pascale's Pretty Version)", The Cherry Orchard): fields are Character, Date, Act.Scene, Page, Type, Description, Correct Line. Types use the sample's 7-code key: D Dropped, A Added, P Paraphrasing, S Skipped, R Replaced, Rv Review, L Called Line. This replaces F-014's three types (dropped, added, changed). | Owner (sample) |
+| 63 | The sheet's two checkbox columns (Master "Reviewed?" and the actor tab's) are one setting per note: **the actor has reviewed it**. Actors don't use the app, so the SM ticks it when the actor confirms. | Owner |
+| 64 | Line notes are emailed semi-automatically after rehearsal: one email per actor (an actor with two roles gets one), containing only notes since their last email, in script order. Each email is reviewed and sent by hand in Mail. On iPad a note counts as sent when Mail reports it sent; on Mac the app asks "Did you send the emails?" because it can't tell. | Owner (Claude: details) |
+| 65 | Line-note emails are email text only (title, the 7-code key, then a table like the actor tab), with no PDF, like Daily Calls (Decision 50). F-014's "exportable as a PDF" can be added if wanted. | Claude |
+| 66 | Taking notes: **+ ▸ Line Notes** stays on until Done; each tap on the script opens a quick form where the character and act/scene carry over from the last note, the correct line starts as the tapped script line, and tapping a type saves. Line notes aren't drawn on the script page (a run can produce 300); they're reviewed in the Line Notes list. | Claude |
+| 67 | **Replaces Decision 65:** each line-notes email also has a PDF attached: logo, show name, "Firs's Line Notes", the key, then a ruled table like the actor tab, on US Letter landscape with the header row repeated on each page. File name: "The Miser - Firs's Line Notes - 3.3.27.pdf". The email text keeps the same table. Owner confirmed Decisions 63, 64, and 66. | Owner (Claude: layout) |
+
 ## 2026-12-03 — Daily Call (M2 step 5)
 
 | # | Decision | By |

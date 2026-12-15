@@ -8,7 +8,8 @@ enum ShowStore {
                                 ShowScene.self, Prop.self, RunSheetEntry.self,
                                 Contact.self, MedicalNote.self, DistributionList.self, Recipient.self,
                                 Report.self, DepartmentNote.self,
-                                ShowCharacter.self, DailyCall.self, CallBlock.self, CallEntry.self])
+                                ShowCharacter.self, DailyCall.self, CallBlock.self, CallEntry.self,
+                                BlockingDot.self, LineNote.self])
 
     /// Local-only until M3, which switches `cloudKitDatabase` to `.automatic`.
     static func makeContainer(inMemory: Bool = false) throws -> ModelContainer {

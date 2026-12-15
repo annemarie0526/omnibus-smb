@@ -15,8 +15,15 @@ struct ScriptPageView: View {
     /// Right-click (long press on iPad) menu actions, called with the pressed location; `nil` disables the menu.
     var onAddCue: ((ScriptLocation) -> Void)?
     var onAddScene: ((ScriptLocation) -> Void)?
+    var onAddDot: ((ScriptLocation) -> Void)?
+    var onAddLineNote: ((ScriptLocation) -> Void)?
+    /// Blocking dot actions; `nil` makes dots display-only. Dots are never drawn while calling.
+    var onEditDot: ((BlockingDot) -> Void)?
+    var onMoveDot: ((BlockingDot, ScriptLocation) -> Void)?
 
     @State private var image: PlatformImage?
+    /// The dot being dragged and how far it has moved, so it follows the finger before it's saved.
+    @State private var drag: (dot: PersistentIdentifier, offset: CGSize)?
     /// Last pointer or touch position on the page, so the context menu knows where it was opened.
     @State private var menuPoint = CGPoint.zero
 
@@ -49,11 +56,38 @@ struct ScriptPageView: View {
                         .contextMenu {
                             Button("Add Cue Here", systemImage: "plus") { onAddCue(location(menuPoint)) }
                             Button("Add French Scene Here", systemImage: "rectangle.split.3x1") { onAddScene(location(menuPoint)) }
+                            if let onAddDot {
+                                Button("Add Blocking Dot Here", systemImage: "circle.circle") { onAddDot(location(menuPoint)) }
+                            }
+                            if let onAddLineNote {
+                                Button("Add Line Note Here", systemImage: "text.badge.checkmark") { onAddLineNote(location(menuPoint)) }
+                            }
                         }
                 }
                 ForEach(markers) { marker in
                     MarkerView(marker: marker, isCalling: isCalling)
                         .position(x: marker.location.x * geo.size.width, y: marker.location.y * geo.size.height)
+                }
+                if !isCalling {
+                    ForEach(show.blockingDots(onPage: pageIndex)) { dot in
+                        let offset = drag?.dot == dot.persistentModelID ? drag?.offset ?? .zero : .zero
+                        let point = CGPoint(x: dot.location.x * geo.size.width + offset.width,
+                                            y: dot.location.y * geo.size.height + offset.height)
+                        BlockingDotView(dot: dot)
+                            .position(point)
+                            .allowsHitTesting(onEditDot != nil)
+                            .onTapGesture { onEditDot?(dot) }
+                            .gesture(DragGesture(minimumDistance: 4)
+                                .onChanged { drag = (dot.persistentModelID, $0.translation) }
+                                .onEnded { value in
+                                    drag = nil
+                                    // Keep the dot on the page, then re-read the line it now sits on.
+                                    let end = CGPoint(x: dot.location.x * geo.size.width + value.translation.width,
+                                                      y: dot.location.y * geo.size.height + value.translation.height)
+                                    onMoveDot?(dot, location(CGPoint(x: min(max(end.x, 0), geo.size.width),
+                                                                     y: min(max(end.y, 0), geo.size.height))))
+                                })
+                    }
                 }
             }
         }

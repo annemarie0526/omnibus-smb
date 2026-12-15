@@ -10,9 +10,15 @@ import SwiftData
     var name: String = ""
     var actor: Contact?
     var show: Show?
+    /// Raw value of `BlockingColor` for this character's blocking dots; "" until assigned (M3).
+    var colorRaw: String = ""
 
     /// Removing a character removes it from Daily Calls.
     @Relationship(deleteRule: .cascade, inverse: \CallEntry.character) var callEntries: [CallEntry]? = []
+    /// Removing a character keeps its blocking dots, unassigned (Decision 60).
+    @Relationship(deleteRule: .nullify, inverse: \BlockingDot.character) var blockingDots: [BlockingDot]? = []
+    /// Removing a character keeps its line notes, with no character.
+    @Relationship(deleteRule: .nullify, inverse: \LineNote.character) var lineNotes: [LineNote]? = []
 
     init(name: String) { self.name = name }
 

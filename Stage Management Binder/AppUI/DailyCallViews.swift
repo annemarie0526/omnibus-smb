@@ -16,7 +16,15 @@ struct CharacterListView: View {
         List {
             ForEach(characters) { character in
                 Button { editing = Editing(record: character, isNew: false) } label: {
-                    LabeledContent(character.name, value: character.actor?.name ?? "Not cast")
+                    LabeledContent {
+                        Text(character.actor?.name ?? "Not cast")
+                    } label: {
+                        Label {
+                            Text(character.name)
+                        } icon: {
+                            Circle().fill(character.blockingColor?.color ?? .gray).frame(width: 12, height: 12)
+                        }
+                    }
                 }
                 .buttonStyle(.plain)
             }
@@ -33,6 +41,7 @@ struct CharacterListView: View {
                 let character = ShowCharacter(name: "")
                 context.insert(character)
                 character.show = show
+                character.ensureBlockingColor()
                 editing = Editing(record: character, isNew: true)
             }
         }
@@ -56,6 +65,7 @@ private struct CharacterEditor: View {
             }
             if cast.isEmpty { Text("Add cast members in Contacts to choose who plays this role.").foregroundStyle(.secondary) }
             LabeledContent("On Daily Calls", value: character.callLabel)
+            BlockingColorPicker(selection: $character.blockingColor)
         }
     }
 }
