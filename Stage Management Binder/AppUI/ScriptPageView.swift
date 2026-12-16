@@ -75,7 +75,9 @@ struct ScriptPageView: View {
                             }
                         }
                         #if os(iOS)
-                        .simultaneousGesture(SpatialEventGesture().onChanged { if let event = $0.first { menuPoint = event.location } })
+                        // Notes the long-pressed spot without claiming the touch, so the page still scrolls and
+                        // zooms (a SpatialEventGesture here blocked both on iPad).
+                        .gesture(TouchSpot { menuPoint = $0 })
                         #endif
                         .contextMenu {
                             Button("Add Cue Here", systemImage: "plus") { onAddCue(location(menuPoint)) }

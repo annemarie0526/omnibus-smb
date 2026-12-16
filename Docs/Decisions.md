@@ -6,6 +6,7 @@ Newest first. "Owner" means AnneMarie Giannandrea.
 
 | # | Decision | By |
 |---|---|---|
+| 80 | On iPad, the script reader scrolls and pinch-zooms with fingers (the long-press spot is now noted without blocking them), and a one-finger swipe left/right turns the page. Swipes work only when not zoomed in (zoomed in, a sideways swipe moves around the page), are finger-only so the Pencil can't turn pages, and never fire while a marker or dot is being dragged. The calling view stays swipe-free (brief §8). | Owner (Claude: rules) |
 | 78 | **Replaces the 55 minutes in Decision 74:** the default work block is **50 minutes** (warning at 45), as in the brief; the owner had mistyped 55. The extended block stays 1:10 (warning at 1:05). | Owner |
 | 79 | Dragging cue, French scene, and act/scene markers (and blocking dots) is measured against the page rather than the marker being moved, and wins over scrolling on iPad. The labels were jumpy and fell short of the pointer. | Claude (owner's report) |
 | 74 | Apple Pencil handwriting (M3 step 3) is paused; the rehearsal break timer (F-016, planned for M4) is built now. Break rules: a **55-minute** work block with a 5-minute break (the default), or extended to **1:10** with a 10-minute break, with a warning **5 minutes** before the break is due. This replaces the brief's "50 minutes". After each break the next block is 55 minutes again. | Owner |

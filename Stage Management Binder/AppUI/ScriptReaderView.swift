@@ -30,7 +30,10 @@ struct ScriptReaderView: View {
     @State private var document: PDFDocument?
     @State private var pageIndex = 0
     @State private var zoom: CGFloat = 1
+    /// Mac trackpad pinch in progress.
     @GestureState private var pinch: CGFloat = 1
+    /// iPad finger pinch in progress (stays 1 on Mac).
+    @State private var touchPinch: CGFloat = 1
     @State private var mode = Mode.reading
     @State private var newCue: Cue?
     @State private var sceneStart: ScriptLocation?
@@ -64,11 +67,26 @@ struct ScriptReaderView: View {
                                        onMoveDot: { $0.location = $1 },
                                        onEditCue: mode == .reading ? { editingCue = $0 } : nil,
                                        pointer: pointer)
-                            .frame(width: geo.size.width * clampZoom(zoom * pinch))
+                            .frame(width: geo.size.width * clampZoom(zoom * pinch * touchPinch))
                     }
+                    #if os(iOS)
+                    // Pinch to zoom with fingers (a SwiftUI MagnifyGesture never fired here on iPad).
+                    .gesture(PagePinch(onChange: { touchPinch = $0 },
+                                       onEnd: { zoom = clampZoom(zoom * $0); touchPinch = 1 }))
+                    // Swipe to turn pages (Decision 80), only when not zoomed in; zoomed in, a sideways swipe
+                    // moves around the page instead. The calling view has no swipes (brief §8).
+                    .gesture(PageSwipe(direction: .left, isEnabled: clampZoom(zoom) == 1) {
+                        if pageIndex < script.pageCount - 1 { pageIndex += 1 }
+                    })
+                    .gesture(PageSwipe(direction: .right, isEnabled: clampZoom(zoom) == 1) {
+                        if pageIndex > 0 { pageIndex -= 1 }
+                    })
+                    #else
+                    // Mac trackpad pinch.
                     .gesture(MagnifyGesture()
                         .updating($pinch) { value, state, _ in state = value.magnification }
                         .onEnded { zoom = clampZoom(zoom * $0.magnification) })
+                    #endif
                 }
                 .fullScreen(isPresented: $isCalling) {
                     CallingView(show: show, script: script, document: document, pageIndex: $pageIndex)

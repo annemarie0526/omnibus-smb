@@ -77,6 +77,8 @@ Every drag is measured in the page's named coordinate space (`MarkerGeometry.spa
 
 Keyboard shortcuts L and B (Decision 73) are hidden buttons in `ScriptReaderView`. A `PointerTracker` (a plain class, deliberately not observed so hovering doesn't redraw the page) remembers where the pointer is over the page, so the note or dot can be created at the pointer.
 
+On iPad, `AppUI/PageTouches.swift` adds two UIKit gesture recognizers (via `UIGestureRecognizerRepresentable`): `TouchSpot` notes where a long press rests without claiming the touch (a SwiftUI `SpatialEventGesture` there blocked scrolling and pinch-zoom), `PagePinch` zooms with two fingers (a SwiftUI `MagnifyGesture` on the scroll view never fired on iPad; the Mac keeps it for the trackpad), and `PageSwipe` turns pages with a one-finger swipe, sharing touches with the scroll view but not with SwiftUI drags (Decision 80).
+
 ## Calling view
 
 Opens full screen on iPad (a large sheet on Mac). Dark mode is forced, page colors are inverted so there's no white page, and markers use larger type. Every control is in one bottom row of buttons at least 64 pt tall. There are no swipe or pinch gestures. Exiting asks for confirmation. The iPad screen stays awake while the view is open.
