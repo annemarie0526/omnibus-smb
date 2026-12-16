@@ -4,7 +4,8 @@ import SwiftData
 // Blocking dots (M3 step 1). Dots are placed from the script reader (ScriptReaderView), drawn and
 // dragged on the page (ScriptPageView), and edited here.
 
-/// A dot on the script page: a colored circle centered on its location, with "Name · DSL" beside it.
+/// A dot on the script page: a colored circle centered on its location, with its shorthand beside it
+/// ("Harpagon · ENT SL door · X DSL · SIT", Decision 71).
 struct BlockingDotView: View {
     let dot: BlockingDot
 
@@ -15,7 +16,7 @@ struct BlockingDotView: View {
             .stroke(.white, lineWidth: 2)
             .frame(width: 22, height: 22)
             .overlay(alignment: .leading) {
-                Text("\(dot.character?.name ?? "No character") · \(dot.stageArea.rawValue)")
+                Text(dot.pageLabel)
                     .font(.caption.bold())
                     .lineLimit(1).fixedSize()
                     .foregroundStyle(color)
@@ -25,12 +26,13 @@ struct BlockingDotView: View {
             }
             .contentShape(Rectangle())
             .accessibilityElement()
-            .accessibilityLabel("Blocking: \(dot.character?.name ?? "No character"), \(dot.stageArea.name)")
+            .accessibilityLabel((["Blocking: \(dot.character?.name ?? "No character")"] + dot.details(short: false)).joined(separator: ", "))
             .accessibilityAddTraits(.isButton)
     }
 }
 
-/// Chooses a dot's character and stage area. A new dot is already inserted, so Cancel deletes it.
+/// Edits a dot: character (required), then any of stage area, enters, crosses, sits/stands, exits (all optional,
+/// Decision 71). A new dot is already inserted, so Cancel deletes it.
 struct BlockingDotEditor: View {
     @Bindable var dot: BlockingDot
     let isNew: Bool
@@ -39,6 +41,7 @@ struct BlockingDotEditor: View {
     var body: some View {
         let characters = dot.show?.sortedCharacters ?? []
         let offset = dot.show?.currentScript?.pageOffset ?? 0
+        let places = dot.show?.blockingPlaces ?? StageArea.allCases.map(\.rawValue)
         EditorSheet(title: isNew ? "New Blocking Dot" : "Edit Blocking Dot", isNew: isNew, canSave: dot.character != nil,
                     delete: { context.delete(dot) }) {
             Picker("Character", selection: $dot.character) {
@@ -47,7 +50,28 @@ struct BlockingDotEditor: View {
             }
             .onChange(of: dot.character) { dot.character?.ensureBlockingColor() }
             if characters.isEmpty { Text("Add the play's characters in Characters first.").foregroundStyle(.secondary) }
-            Section("Stage Area") { StageAreaGrid(selection: $dot.stageArea) }
+
+            Section {
+                MovementRow(title: "Enters", prompt: "From where (e.g. SL door)", isOn: $dot.enters, place: $dot.entersFrom, places: places)
+                MovementRow(title: "Crosses", prompt: "To where (e.g. DS of table)", isOn: $dot.crosses, place: $dot.crossesTo, places: places)
+                Picker("Sits or stands", selection: $dot.posture) {
+                    Text("Neither").tag(nil as Posture?)
+                    ForEach(Posture.allCases) { Text($0.name).tag($0 as Posture?) }
+                }
+                MovementRow(title: "Exits", prompt: "To where (e.g. UC arch)", isOn: $dot.exits, place: $dot.exitsTo, places: places)
+            } header: {
+                Text("Movement")
+            } footer: {
+                if !dot.details(short: true).isEmpty { Text("On the page: \(dot.pageLabel)") }
+            }
+
+            Section {
+                StageAreaGrid(selection: $dot.stageArea)
+            } header: {
+                Text("Stage Area")
+            } footer: {
+                Text("Optional. Tap the chosen area again to clear it.")
+            }
             Section("Line") {
                 LabeledContent(PageNumbering.label(pdfIndex: dot.location.pageIndex, offset: offset)) {
                     Text(dot.location.lineText ?? "No text at this spot").lineLimit(2)
@@ -57,16 +81,63 @@ struct BlockingDotEditor: View {
     }
 }
 
+/// A toggle for one kind of movement, with a place field (suggesting places used before) when it's on.
+private struct MovementRow: View {
+    let title: String
+    let prompt: String
+    @Binding var isOn: Bool
+    @Binding var place: String
+    let places: [String]
+
+    /// Places matching what's typed so far (all of them before anything is typed).
+    private var matches: [String] {
+        let typed = place.trimmingCharacters(in: .whitespaces)
+        return places.filter { typed.isEmpty || $0.localizedCaseInsensitiveContains(typed) }
+    }
+
+    var body: some View {
+        Toggle(title, isOn: $isOn)
+        if isOn {
+            #if os(macOS)
+            // The Mac's own suggestion list under the field.
+            TextField(prompt, text: $place)
+                .autocorrectionDisabled()
+                .textInputSuggestions {
+                    ForEach(matches, id: \.self) { Text($0).textInputCompletion($0) }
+                }
+            #else
+            // iPad has no built-in suggestion list, so show matching places as a row of buttons to tap.
+            TextField(prompt, text: $place)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            let shown = matches.filter { $0 != place }
+            if !shown.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack {
+                        ForEach(shown, id: \.self) { suggestion in
+                            Button(suggestion) { place = suggestion }
+                                .buttonStyle(.bordered)
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+            }
+            #endif
+        }
+    }
+}
+
 /// The nine stage areas as a ground plan seen from the house: upstage at the top, audience below.
+/// Tapping the chosen area again clears it.
 private struct StageAreaGrid: View {
-    @Binding var selection: StageArea
+    @Binding var selection: StageArea?
 
     var body: some View {
         VStack(spacing: 6) {
             ForEach(StageArea.groundPlan, id: \.self) { row in
                 HStack(spacing: 6) {
                     ForEach(row) { area in
-                        Button { selection = area } label: {
+                        Button { selection = selection == area ? nil : area } label: {
                             Text(area.rawValue).bold().frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .buttonStyle(.bordered)
@@ -117,7 +188,9 @@ struct BlockingListView: View {
                     HStack(alignment: .firstTextBaseline) {
                         Circle().fill(dot.character?.blockingColor?.color ?? .gray).frame(width: 12, height: 12)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(dot.character?.name ?? "No character") · \(dot.stageArea.rawValue)").font(.headline)
+                            Text(dot.character?.name ?? "No character").font(.headline)
+                            let details = dot.details(short: false)
+                            if !details.isEmpty { Text(details.joined(separator: " · ")).font(.subheadline) }
                             Text(PageNumbering.label(pdfIndex: dot.location.pageIndex, offset: offset)).font(.subheadline)
                             if let line = dot.location.lineText { Text(line).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                         }

@@ -17,13 +17,22 @@ struct ScriptPageView: View {
     var onAddScene: ((ScriptLocation) -> Void)?
     var onAddDot: ((ScriptLocation) -> Void)?
     var onAddLineNote: ((ScriptLocation) -> Void)?
+    var onAddActScene: ((ScriptLocation) -> Void)?
     /// Blocking dot actions; `nil` makes dots display-only. Dots are never drawn while calling.
     var onEditDot: ((BlockingDot) -> Void)?
     var onMoveDot: ((BlockingDot, ScriptLocation) -> Void)?
+    /// Opens a cue's editor when its label is tapped; `nil` also makes cue, French scene, and act/scene markers
+    /// display-only (placing something, or calling the show).
+    var onEditCue: ((Cue) -> Void)?
+    /// Receives the pointer position (0–1) while it's over the page, for the L and B shortcuts. Not observed, so
+    /// moving the pointer doesn't redraw anything.
+    var pointer: PointerTracker?
 
     @State private var image: PlatformImage?
     /// The dot being dragged and how far it has moved, so it follows the finger before it's saved.
     @State private var drag: (dot: PersistentIdentifier, offset: CGSize)?
+    /// The marker part being dragged and how far, so it follows the finger before it's saved.
+    @State private var markerDrag: (id: String, part: MarkerPart, translation: CGSize)?
     /// Last pointer or touch position on the page, so the context menu knows where it was opened.
     @State private var menuPoint = CGPoint.zero
 
@@ -45,11 +54,26 @@ struct ScriptPageView: View {
                 }
                 if let onTap {
                     Color.clear.contentShape(Rectangle()).onTapGesture { onTap(location($0)) }
+                        .onContinuousHover {
+                            if case .active(let point) = $0 {
+                                pointer?.point = CGPoint(x: point.x / geo.size.width, y: point.y / geo.size.height)
+                            } else {
+                                pointer?.point = nil
+                            }
+                        }
                 } else if let onAddCue, let onAddScene {
                     // SwiftUI context menus don't report where they were opened, so track the pointer (Mac, iPad
                     // trackpad) and touches (iPad) and use the last known position.
                     Color.clear.contentShape(Rectangle())
-                        .onContinuousHover { if case .active(let point) = $0 { menuPoint = point } }
+                        .onContinuousHover {
+                            switch $0 {
+                            case .active(let point):
+                                menuPoint = point
+                                pointer?.point = CGPoint(x: point.x / geo.size.width, y: point.y / geo.size.height)
+                            case .ended:
+                                pointer?.point = nil
+                            }
+                        }
                         #if os(iOS)
                         .simultaneousGesture(SpatialEventGesture().onChanged { if let event = $0.first { menuPoint = event.location } })
                         #endif
@@ -62,12 +86,12 @@ struct ScriptPageView: View {
                             if let onAddLineNote {
                                 Button("Add Line Note Here", systemImage: "text.badge.checkmark") { onAddLineNote(location(menuPoint)) }
                             }
+                            if let onAddActScene {
+                                Button("Mark Act/Scene Start Here", systemImage: "flag") { onAddActScene(location(menuPoint)) }
+                            }
                         }
                 }
-                ForEach(markers) { marker in
-                    MarkerView(marker: marker, isCalling: isCalling)
-                        .position(x: marker.location.x * geo.size.width, y: marker.location.y * geo.size.height)
-                }
+                markerLayer(size: geo.size, location: location)
                 if !isCalling {
                     ForEach(show.blockingDots(onPage: pageIndex)) { dot in
                         let offset = drag?.dot == dot.persistentModelID ? drag?.offset ?? .zero : .zero
@@ -77,7 +101,7 @@ struct ScriptPageView: View {
                             .position(point)
                             .allowsHitTesting(onEditDot != nil)
                             .onTapGesture { onEditDot?(dot) }
-                            .gesture(DragGesture(minimumDistance: 4)
+                            .highPriorityGesture(DragGesture(minimumDistance: 3, coordinateSpace: .named(MarkerGeometry.space))
                                 .onChanged { drag = (dot.persistentModelID, $0.translation) }
                                 .onEnded { value in
                                     drag = nil
@@ -90,37 +114,164 @@ struct ScriptPageView: View {
                     }
                 }
             }
+            // Drags are measured against the page, which stays still, not against the marker being moved.
+            .coordinateSpace(.named(MarkerGeometry.space))
         }
         .task(id: pageIndex) { image = PageGeometry.render(page) }
     }
 
-    /// Everything that starts on this page: cue standbys, cue GOs, and French scene starts.
+    /// Cue, French scene, and act/scene markers: a small dot at the exact point, the label beside it or dragged
+    /// away with a line back to the point (Decision 70).
+    @ViewBuilder
+    private func markerLayer(size: CGSize, location: @escaping (CGPoint) -> ScriptLocation) -> some View {
+        let movable = onEditCue != nil && !isCalling
+        let all = markers
+        let placed = all.map { marker in (marker, positions(of: marker, in: size)) }
+        // Callout lines first, so labels draw over their ends.
+        ForEach(placed.filter { $0.0.label != nil || markerDrag?.id == $0.0.id }, id: \.0.id) { marker, spot in
+            Path { path in
+                path.move(to: spot.point)
+                path.addLine(to: CGPoint(x: spot.labelOrigin.x + MarkerGeometry.gap, y: spot.labelOrigin.y))
+            }
+            .stroke(marker.color, lineWidth: isCalling ? 2 : 1.5)
+            .allowsHitTesting(false)
+        }
+        ForEach(placed, id: \.0.id) { marker, spot in
+            // The exact point; a larger invisible circle makes it easy to grab with a finger.
+            Circle().fill(marker.color).frame(width: isCalling ? 10 : 8, height: isCalling ? 10 : 8)
+                .frame(width: 28, height: 28).contentShape(Circle())
+                .position(spot.point)
+                .allowsHitTesting(movable)
+                .highPriorityGesture(dragGesture(marker, .point, size: size, location: location))
+                .accessibilityHidden(true)
+            Color.clear.frame(width: 1, height: 1)
+                .overlay(alignment: .leading) {
+                    MarkerView(marker: marker, isCalling: isCalling)
+                        .fixedSize()
+                        .offset(x: MarkerGeometry.gap)
+                        .allowsHitTesting(movable)
+                        .onTapGesture { marker.onTap?() }
+                        .highPriorityGesture(dragGesture(marker, .label, size: size, location: location))
+                        .contextMenu {
+                            if movable && marker.label != nil {
+                                Button("Remove Callout Line", systemImage: "arrow.uturn.backward") { marker.setLabel(nil) }
+                            }
+                        }
+                }
+                .position(spot.labelOrigin)
+        }
+    }
+
+    /// Where a marker's point and label start are drawn, including any drag in progress.
+    private func positions(of marker: Marker, in size: CGSize) -> (point: CGPoint, labelOrigin: CGPoint) {
+        let point = CGPoint(x: marker.location.x * size.width, y: marker.location.y * size.height)
+        let offset = marker.label ?? LabelOffset()
+        var origin = CGPoint(x: point.x + offset.dx * size.width, y: point.y + offset.dy * size.height)
+        guard let drag = markerDrag, drag.id == marker.id else { return (point, origin) }
+        let t = drag.translation
+        switch (drag.part, marker.label) {
+        case (.label, nil): // label attached: the whole marker moves
+            let moved = CGPoint(x: point.x + t.width, y: point.y + t.height)
+            return (moved, CGPoint(x: moved.x + offset.dx * size.width, y: moved.y + offset.dy * size.height))
+        case (.label, _): // only the label moves
+            origin.x += t.width; origin.y += t.height
+            return (point, origin)
+        case (.point, _): // only the point moves; the label stays
+            return (CGPoint(x: point.x + t.width, y: point.y + t.height), origin)
+        }
+    }
+
+    private func dragGesture(_ marker: Marker, _ part: MarkerPart, size: CGSize,
+                             location: @escaping (CGPoint) -> ScriptLocation) -> some Gesture {
+        // Measured in the page's coordinate space: the label moves during the drag, so measuring against the label
+        // itself made it jitter and fall short (owner's report, 2026-12-16).
+        DragGesture(minimumDistance: 3, coordinateSpace: .named(MarkerGeometry.space))
+            .onChanged { markerDrag = (marker.id, part, $0.translation) }
+            .onEnded { value in
+                markerDrag = nil
+                let t = value.translation
+                let dx = t.width / size.width, dy = t.height / size.height
+                func movedPoint() -> ScriptLocation {
+                    location(CGPoint(x: min(max(marker.location.x * size.width + t.width, 0), size.width),
+                                     y: min(max(marker.location.y * size.height + t.height, 0), size.height)))
+                }
+                switch (part, marker.label) {
+                case (.label, nil):
+                    marker.setPoint(movedPoint())
+                case (.label, let label?):
+                    marker.setLabel(LabelOffset(dx: label.dx + dx, dy: label.dy + dy))
+                case (.point, let label):
+                    // Keep the label where it is on the page: shift its offset back by what the point moved.
+                    let old = label ?? LabelOffset()
+                    let moved = movedPoint()
+                    marker.setPoint(moved)
+                    marker.setLabel(LabelOffset(dx: old.dx - (moved.x - marker.location.x), dy: old.dy - (moved.y - marker.location.y)))
+                }
+            }
+    }
+
+    /// Everything that starts on this page: cue standbys, cue GOs, French scene starts, and act/scene starts.
     private var markers: [Marker] {
         var result: [Marker] = []
         for cue in show.cues ?? [] {
             // Notes are hidden while calling to keep the page uncluttered.
             let name = "\(cue.type.rawValue) \(cue.number)" + (isCalling || cue.note.isEmpty ? "" : " · \(cue.note)")
+            let edit = onEditCue.map { open in { open(cue) } }
             if cue.standby.pageIndex == pageIndex {
-                result.append(Marker(id: "\(cue.persistentModelID)-sb", text: "SB \(name)", location: cue.standby, color: cue.type.color, filled: false))
+                result.append(Marker(id: "\(cue.persistentModelID)-sb", text: "SB \(name)", location: cue.standby, label: cue.standbyLabel,
+                                     color: cue.type.color, filled: false, onTap: edit,
+                                     setPoint: { cue.standby = $0 }, setLabel: { cue.standbyLabel = $0 }))
             }
             if cue.go.pageIndex == pageIndex {
-                result.append(Marker(id: "\(cue.persistentModelID)-go", text: "GO \(name)", location: cue.go, color: cue.type.color, filled: true))
+                result.append(Marker(id: "\(cue.persistentModelID)-go", text: "GO \(name)", location: cue.go, label: cue.goLabel,
+                                     color: cue.type.color, filled: true, onTap: edit,
+                                     setPoint: { cue.go = $0 }, setLabel: { cue.goLabel = $0 }))
             }
         }
         for scene in show.frenchScenes ?? [] where scene.start.pageIndex == pageIndex {
-            result.append(Marker(id: "\(scene.persistentModelID)", text: "FS \(scene.number)", location: scene.start, color: .gray, filled: true))
+            result.append(Marker(id: "\(scene.persistentModelID)", text: "FS \(scene.number)", location: scene.start, label: scene.startLabel,
+                                 color: .gray, filled: true, onTap: nil,
+                                 setPoint: { scene.start = $0 }, setLabel: { scene.startLabel = $0 }))
+        }
+        for scene in show.scenes ?? [] {
+            guard let start = scene.start, start.pageIndex == pageIndex else { continue }
+            result.append(Marker(id: "\(scene.persistentModelID)", text: "Sc. \(scene.number)", location: start, label: scene.startLabel,
+                                 color: .indigo, filled: false, onTap: nil,
+                                 setPoint: { scene.start = $0 }, setLabel: { scene.startLabel = $0 }))
         }
         return result
     }
 }
 
+/// Which part of a marker is being dragged.
+enum MarkerPart { case label, point }
+
+private enum MarkerGeometry {
+    /// Space between a marker's point and the start of its label.
+    static let gap: CGFloat = 8
+    /// Name of the page's coordinate space, which every drag is measured in.
+    static let space = "scriptPage"
+}
+
+/// The pointer's last position over the page (0–1), or `nil` when it's elsewhere. A plain class, not observed,
+/// so updates on every mouse move don't redraw the page.
+final class PointerTracker {
+    var point: CGPoint?
+}
+
 struct Marker: Identifiable {
     let id: String
     let text: String
+    /// The exact point the cue is called on (or the scene starts at).
     let location: ScriptLocation
+    /// Where the label was dragged to, relative to the point; `nil` = beside the point.
+    let label: LabelOffset?
     let color: Color
-    /// GO and scene markers are filled; standby markers are outlined.
+    /// GO and French scene markers are filled; standby and act/scene markers are outlined.
     let filled: Bool
+    var onTap: (() -> Void)?
+    let setPoint: (ScriptLocation) -> Void
+    let setLabel: (LabelOffset?) -> Void
 }
 
 private struct MarkerView: View {
@@ -135,7 +286,8 @@ private struct MarkerView: View {
             .padding(.horizontal, 6).padding(.vertical, 2)
             .background(marker.filled ? marker.color : (isCalling ? .black : .white), in: .capsule)
             .overlay(Capsule().stroke(marker.color, lineWidth: 2))
-            .accessibilityLabel(marker.text.replacingOccurrences(of: "SB ", with: "Standby ").replacingOccurrences(of: "FS ", with: "French scene "))
+            .accessibilityLabel(marker.text.replacingOccurrences(of: "SB ", with: "Standby ")
+                .replacingOccurrences(of: "FS ", with: "French scene ").replacingOccurrences(of: "Sc. ", with: "Act and scene "))
     }
 }
 

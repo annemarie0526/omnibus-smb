@@ -93,6 +93,13 @@ private struct SceneEditor: View {
                     delete: { context.delete(scene) }) {
             TextField("Number (e.g. 1.1)", text: $scene.number)
             TextField("Title (optional)", text: $scene.title)
+            if let start = scene.start {
+                LabeledContent("Starts in script", value: PageNumbering.label(pdfIndex: start.pageIndex, offset: scene.show?.currentScript?.pageOffset ?? 0))
+                Button("Clear Script Start") { scene.start = nil; scene.startLabel = nil }
+            } else {
+                Text("To fill in line notes automatically, mark where this starts: in Script, + ▸ Act/Scene Start.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if !isNew {
                 Text("Deleting a scene removes it from props and run-sheet entries; they aren't deleted.")
                     .font(.caption).foregroundStyle(.secondary)

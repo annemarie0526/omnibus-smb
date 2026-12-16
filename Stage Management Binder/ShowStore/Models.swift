@@ -77,6 +77,9 @@ import SwiftData
     var go = ScriptLocation()
     /// What the cue is for (e.g. "Preshow", "internal"). Shown in the editor, cue list, and script reader — not while calling.
     var note: String = ""
+    /// Where each label was dragged to, relative to its exact point; `nil` = label sits at the point (Decision 70).
+    var standbyLabel: LabelOffset?
+    var goLabel: LabelOffset?
     var show: Show?
 
     var type: CueType {
@@ -97,6 +100,8 @@ import SwiftData
 @Model final class FrenchScene {
     var number: String = ""
     var start = ScriptLocation()
+    /// See `Cue.goLabel`.
+    var startLabel: LabelOffset?
     var show: Show?
 
     init(number: String, start: ScriptLocation) {
@@ -138,6 +143,13 @@ nonisolated struct ScriptLocation: Codable, Hashable, Comparable, Sendable {
     static func < (a: Self, b: Self) -> Bool {
         (a.pageIndex, a.y, a.x) < (b.pageIndex, b.y, b.x)
     }
+}
+
+/// How far a marker's label has been dragged from its exact point, as a fraction of the page's width and height,
+/// so a cue can be called mid-word with its label out in the margin and a line between them (Decision 70).
+nonisolated struct LabelOffset: Codable, Hashable, Sendable {
+    var dx = 0.0
+    var dy = 0.0
 }
 
 extension Show {

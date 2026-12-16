@@ -46,6 +46,26 @@ nonisolated enum ReportTime {
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
     }
 
+    /// "3:55 pm", the way times are typed in reports.
+    static func clockText(_ date: Date, calendar: Calendar = .current) -> String {
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        let (hour, minute) = (parts.hour ?? 0, parts.minute ?? 0)
+        return String(format: "%d:%02d %@", (hour + 11) % 12 + 1, minute, hour < 12 ? "am" : "pm")
+    }
+
+    /// "3:55–4:01 pm", or "11:58 am–12:04 pm" when am/pm differ.
+    static func clockRange(_ start: Date, _ end: Date, calendar: Calendar = .current) -> String {
+        let (from, to) = (clockText(start, calendar: calendar), clockText(end, calendar: calendar))
+        if from.suffix(2) == to.suffix(2) { return "\(from.dropLast(3))–\(to)" }
+        return "\(from)–\(to)"
+    }
+
+    /// Whole minutes, rounded: "55 min" under an hour, "1:10" from an hour up.
+    static func minutesText(_ interval: TimeInterval) -> String {
+        let minutes = Int((max(interval, 0) / 60).rounded())
+        return minutes < 60 ? "\(minutes) min" : String(format: "%d:%02d", minutes / 60, minutes % 60)
+    }
+
     private static func numbers(_ text: String) -> [Int]? {
         let parts = text.split(separator: ":", omittingEmptySubsequences: false)
         let values = parts.compactMap { $0.allSatisfy(\.isNumber) && !$0.isEmpty ? Int($0) : nil }

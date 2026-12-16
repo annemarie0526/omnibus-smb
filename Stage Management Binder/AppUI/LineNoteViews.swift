@@ -13,7 +13,8 @@ struct PendingLineNote: Identifiable {
     let location: ScriptLocation
 }
 
-/// Quick entry while watching a run: the character and scene carry over from the last note, and tapping a
+/// Quick entry while watching a run: the act/scene comes from the page (or the last note), the character carries
+/// over from the last note, and tapping a
 /// type saves the note, so a note with no description is one tap.
 struct LineNoteEntry: View {
     let show: Show
@@ -76,6 +77,9 @@ struct LineNoteEntry: View {
             }
         }
         .frame(minWidth: 420, minHeight: 560)
+        // The act/scene comes from where the note is in the script, when its start is marked (Decision 72);
+        // otherwise it carries over from the last note.
+        .onAppear { if let here = show.scene(at: location) { scene = here } }
     }
 
     private func save(_ type: LineNoteType) {

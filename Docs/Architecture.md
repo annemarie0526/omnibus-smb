@@ -15,10 +15,11 @@ All three are folders in one app target for now. If they ever need stricter boun
 |---|---|---|
 | `Show` | One production; owns everything else | name, company, venue, createdAt, deletedAt |
 | `Script` | Imported PDF, stored unmodified | fileName, pdfData (external storage), pageCount, pageOffset, importedAt |
-| `Cue` | A called cue | number, typeRaw → `CueType`, note, standby, go |
-| `FrenchScene` | Start of a French scene | number, start |
+| `Cue` | A called cue | number, typeRaw → `CueType`, note, standby, go, standbyLabel / goLabel (`LabelOffset?`, Decision 70) |
+| `FrenchScene` | Start of a French scene | number, start, startLabel (`LabelOffset?`) |
 | `ScriptLocation` (struct) | A point in the script | pageIndex, x, y (0–1), lineText |
-| `ShowScene` | An act/scene ("1.1"), shared by props, presets, run sheet | number, title, presetNotes |
+| `LabelOffset` (struct) | Where a marker's label sits relative to its exact point, as a fraction of the page width and height (so it holds at any zoom); `nil` = label sits at the point (no callout line) | dx, dy |
+| `ShowScene` | An act/scene ("1.1"), shared by props, presets, run sheet | number, title, presetNotes, start (`ScriptLocation?`, where it begins in the script, Decision 72), startLabel |
 | `Prop` | A prop (F-005) | name, details, sourceRaw → `PropSource`, presetScene, runSheetEntries |
 | `RunSheetEntry` | One run-sheet line | scene, page, action, responsible, sequence, props |
 | `Contact` | Anyone on the production (brief's `CastMember`) | name, categoryRaw → `ContactCategory`, role (character or position), phone, email, emergency contact, medicalNote |
@@ -26,9 +27,10 @@ All three are folders in one app target for now. If they ever need stricter boun
 | `DistributionList` | Named group of email recipients | name, recipients |
 | `Recipient` | One person on a list | contact (or extra email), isCc |
 | `Report` | A rehearsal or performance report (Decision 41) | kindRaw → `ReportKind`, number, date, venue, schedule, rehearsal times, performance personnel/house count/timing/run segments, next date, notes |
+| `Report` timer fields | The running break timer (Decision 77), saved on the rehearsal report | timerPhaseRaw → `TimerPhase` ("" = not running), timerRehearsalStart, timerWorkStart, timerBreakStart, timerExtended |
 | `DepartmentNote` | One report section's typed notes | sectionKey (from `ReportTemplate`), text |
 | `ShowCharacter` | A role in the play (Decision 49) | name, actor (cast `Contact`, optional), colorRaw → `BlockingColor` |
-| `BlockingDot` | A stage-position dot on a script page (F-003) | location (`ScriptLocation`; its lineText is the tied line), stageAreaRaw → `StageArea`, character (`.nullify`, Decision 60) |
+| `BlockingDot` | A stage-position dot on a script page (F-003) | location (`ScriptLocation`; its lineText is the tied line), stageAreaRaw → `StageArea` ("" = none), character (`.nullify`, Decision 60), enters/entersFrom, exits/exitsTo, crosses/crossesTo, postureRaw → `Posture` (Decision 71) |
 | `LineNote` | A line note (F-014, Decision 62) | location, typeRaw → `LineNoteType` (D, A, P, S, R, Rv, L), details, correctLine, date, actorReviewed, sentAt, character, scene (both `.nullify`) |
 
 `Show.unsentLineNoteBatches` groups unsent notes by actor (`LineNoteBatch`); `ReportsEngine/LineNoteEmail.swift` turns a batch into the email (HTML table), and `LineNotePDF.swift` draws the attached PDF as a ruled landscape table with the header repeated per page (Decision 67). `AppUI/ReportSending.swift` holds the shared Mail code: `MailComposer` (iPad) and `MacMail` (Mac, Decision 46).
@@ -64,9 +66,28 @@ SwiftData + CloudKit requires these, and the CloudKit schema can only grow once 
 - **Page numbers:** `PageNumbering` computes script page = PDF page − offset. Pages before script page 1 show as "PDF p. N".
 - **Rendering:** the current page is rendered to an image about 2048 px wide. A thumbnail cache and prefetching are planned if large scanned scripts turn out slow (risk R5).
 
+## Markers on the page (Decision 70)
+
+`ScriptPageView.markerLayer` draws every cue standby/GO, French scene start, and act/scene start as a **point** (small dot at the exact location) and a **label**. Each marker has an optional `LabelOffset`:
+
+- `nil`: the label sits next to the point; dragging the label moves the point (the location and its `lineText` are re-read).
+- set: a callout line runs from the label to the point. Dragging the point moves only the point (the offset is adjusted so the label stays still); dragging the label moves only the label.
+
+Every drag is measured in the page's named coordinate space (`MarkerGeometry.space`), not the dragged view's own, because the label moves during the drag (Decision 79). **Remove Callout Line** sets the offset back to `nil`. The calling view passes no edit handler, so markers are drawn but can't be moved there. `Show.scene(at:)` returns the last act/scene whose `start` is at or before a location; line notes use it to fill in their scene, and the reader header shows it.
+
+Keyboard shortcuts L and B (Decision 73) are hidden buttons in `ScriptReaderView`. A `PointerTracker` (a plain class, deliberately not observed so hovering doesn't redraw the page) remembers where the pointer is over the page, so the note or dot can be created at the pointer.
+
 ## Calling view
 
 Opens full screen on iPad (a large sheet on Mac). Dark mode is forced, page colors are inverted so there's no white page, and markers use larger type. Every control is in one bottom row of buttons at least 64 pt tall. There are no swipe or pinch gestures. Exiting asks for confirmation. The iPad screen stays awake while the view is open.
+
+## Rehearsal break timer (F-016, Decisions 74–77)
+
+`ShowStore/BreakTimer.swift` holds the rules and state changes, kept free of UI so they're unit-tested: `BreakPlan` (50/5 or 70/10, warning 5 minutes before; Decision 78), `Report.startRehearsal / toggleExtended / takeBreak / endBreak / endRehearsal`, `timerReading(at:)` (what the clock shows), and `timerAlerts(at:)` (the notifications to schedule). Breaks are appended as text lines to the report's `lateness` section, so they print and edit like typed notes.
+
+`AppUI/BreakAlerts.swift` replaces the pending local notifications after every action; `AlertPresenter` makes them show with sound while the app is open. `AppUI/RehearsalTimerView.swift` redraws once a second from the saved state, so nothing is lost if the view closes or the app quits.
+
+When iCloud sync arrives, the timer state will sync too, but each device schedules its own alerts only when the timer is used on it.
 
 ## Trash
 

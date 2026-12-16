@@ -7,7 +7,7 @@ import PDFKit
 struct ScriptReaderView: View {
     /// What a tap on the page does.
     enum Mode: Equatable {
-        case reading, standby, go(standby: ScriptLocation), sceneStart, blockingDot
+        case reading, standby, go(standby: ScriptLocation), sceneStart, blockingDot, actSceneStart
         /// Stays on until Done, so a run's notes can be taken one tap after another.
         case lineNotes
 
@@ -19,6 +19,7 @@ struct ScriptReaderView: View {
             case .sceneStart: "Tap where the French scene starts."
             case .blockingDot: "Tap next to the line for the blocking dot."
             case .lineNotes: "Line notes: tap each line that was missed."
+            case .actSceneStart: "Tap where the act/scene starts."
             }
         }
     }
@@ -40,6 +41,11 @@ struct ScriptReaderView: View {
     /// Carried from one line note to the next, since a run's notes come in runs of the same scene and actor.
     @State private var noteCharacter: ShowCharacter?
     @State private var noteScene: ShowScene?
+    @State private var editingCue: Cue?
+    /// Where an act/scene start was placed, waiting for the act/scene to be chosen.
+    @State private var actSceneSpot: ScriptLocation?
+    /// Pointer position over the page, so L and B can add a note right where the pointer is.
+    @State private var pointer = PointerTracker()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -53,8 +59,11 @@ struct ScriptReaderView: View {
                                        onAddScene: { sceneStart = $0 },
                                        onAddDot: { addDot(at: $0) },
                                        onAddLineNote: { pendingNote = PendingLineNote(location: $0) },
+                                       onAddActScene: { actSceneSpot = $0 },
                                        onEditDot: mode == .reading ? { editingDot = Editing(record: $0, isNew: false) } : nil,
-                                       onMoveDot: { $0.location = $1 })
+                                       onMoveDot: { $0.location = $1 },
+                                       onEditCue: mode == .reading ? { editingCue = $0 } : nil,
+                                       pointer: pointer)
                             .frame(width: geo.size.width * clampZoom(zoom * pinch))
                     }
                     .gesture(MagnifyGesture()
@@ -78,13 +87,26 @@ struct ScriptReaderView: View {
                 Menu("Add", systemImage: "plus") {
                     Button("Cue") { mode = .standby }
                     Button("French Scene Start") { mode = .sceneStart }
-                    Button("Blocking Dot") { mode = .blockingDot }
-                    Button("Line Notes") { mode = .lineNotes }
+                    Button("Act/Scene Start") { mode = .actSceneStart }
+                    Button("Blocking Dot (B)") { mode = .blockingDot }
+                    Button("Line Notes (L)") { mode = .lineNotes }
                 }
                 Button("Call Show", systemImage: "play.circle") { isCalling = true }
             }
         }
+        .background {
+            // Single-key shortcuts (Decision 73). Hidden buttons, so they work whether or not the + menu is open.
+            Group {
+                Button("New Line Note") { shortcut(.lineNotes) }.keyboardShortcut("l", modifiers: [])
+                Button("New Blocking Dot") { shortcut(.blockingDot) }.keyboardShortcut("b", modifiers: [])
+            }
+            .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+        }
         .sheet(item: $newCue) { CueEditor(cue: $0, pageOffset: script.pageOffset, isNew: true) }
+        .sheet(item: $editingCue) { CueEditor(cue: $0, pageOffset: script.pageOffset, isNew: false) }
+        .sheet(isPresented: Binding(get: { actSceneSpot != nil }, set: { if !$0 { actSceneSpot = nil } })) {
+            if let spot = actSceneSpot { ActSceneStartPicker(show: show, location: spot) }
+        }
         .sheet(item: $editingDot) { BlockingDotEditor(dot: $0.record, isNew: $0.isNew) }
         .sheet(item: $pendingNote) {
             LineNoteEntry(show: show, location: $0.location, character: $noteCharacter, scene: $noteScene)
@@ -104,6 +126,8 @@ struct ScriptReaderView: View {
             .fixedSize()
             let scenes = show.frenchScenes(onPage: pageIndex).map(\.number)
             if !scenes.isEmpty { Text("FS \(scenes.joined(separator: ", "))").foregroundStyle(.secondary) }
+            let actScenes = show.actScenes(onPage: pageIndex).map(\.number)
+            if !actScenes.isEmpty { Text("Sc. \(actScenes.joined(separator: ", "))").foregroundStyle(.secondary) }
             Spacer()
             if let instruction = mode.instruction {
                 Text(instruction).bold()
@@ -133,7 +157,20 @@ struct ScriptReaderView: View {
             mode = .reading
         case .lineNotes:
             pendingNote = PendingLineNote(location: location)
+        case .actSceneStart:
+            actSceneSpot = location
+            mode = .reading
         }
+    }
+
+    /// L or B: with the pointer over the page, add the note right there; otherwise switch to tap-to-place.
+    private func shortcut(_ kind: Mode) {
+        guard let point = pointer.point, let page = document?.page(at: pageIndex) else {
+            mode = kind
+            return
+        }
+        let location = PageGeometry.location(normalized: point, on: page, pageIndex: pageIndex)
+        if kind == .lineNotes { pendingNote = PendingLineNote(location: location) } else { addDot(at: location) }
     }
 
     private func addDot(at location: ScriptLocation) {
@@ -148,6 +185,37 @@ struct ScriptReaderView: View {
             scene.show = show
         }
         sceneNumber = ""
+    }
+}
+
+/// Chooses which act/scene starts at a spot in the script. Choosing one that's already marked moves its start here.
+private struct ActSceneStartPicker: View {
+    let show: Show
+    let location: ScriptLocation
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let offset = show.currentScript?.pageOffset ?? 0
+        NavigationStack {
+            List(show.sortedScenes) { scene in
+                Button {
+                    scene.start = location
+                    scene.startLabel = nil
+                    dismiss()
+                } label: {
+                    LabeledContent(scene.label, value: scene.start.map { "now starts \(PageNumbering.label(pdfIndex: $0.pageIndex, offset: offset))" } ?? "")
+                }
+            }
+            .overlay {
+                if show.sortedScenes.isEmpty {
+                    ContentUnavailableView("No Acts or Scenes", systemImage: "list.bullet.rectangle",
+                                           description: Text("Add the play's acts and scenes (1.1, 1.2…) in Scenes first."))
+                }
+            }
+            .navigationTitle("Which Act/Scene Starts Here?")
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+        .frame(minWidth: 380, minHeight: 420)
     }
 }
 

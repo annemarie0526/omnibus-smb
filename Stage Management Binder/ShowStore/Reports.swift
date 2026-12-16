@@ -24,6 +24,15 @@ import SwiftData
     var startTime: String = ""
     var endTime: String = ""
 
+    // Rehearsal timer (F-016, Decision 74; see BreakTimer.swift). Stored here so a running timer survives
+    // closing the timer view or quitting the app. `timerPhaseRaw` is "" when no timer is running.
+    var timerPhaseRaw: String = ""
+    var timerRehearsalStart: Date?
+    var timerWorkStart: Date?
+    var timerBreakStart: Date?
+    /// The current work block is the 1:10 block with a 10-minute break.
+    var timerExtended: Bool = false
+
     // Performance only
     var performanceNumber: Int = 1
     var curtainTime: String = ""

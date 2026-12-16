@@ -15,6 +15,10 @@ import SwiftData
     var title: String = ""
     /// Notes shown with this scene on the preset list.
     var presetNotes: String = ""
+    /// Where this act/scene starts in the script, if marked (Decision 72). Line notes use it to fill in the scene.
+    var start: ScriptLocation?
+    /// See `Cue.goLabel`.
+    var startLabel: LabelOffset?
     var show: Show?
 
     @Relationship(deleteRule: .nullify, inverse: \Prop.presetScene) var presetProps: [Prop]? = []
@@ -111,6 +115,23 @@ extension ShowScene {
 
 extension Show {
     var sortedScenes: [ShowScene] { (scenes ?? []).sorted(by: ShowScene.playOrder) }
+
+    /// Acts/scenes whose start is marked in the script, in script order.
+    var scenesByStart: [ShowScene] {
+        (scenes ?? []).filter { $0.start != nil }.sorted { ($0.start ?? ScriptLocation()) < ($1.start ?? ScriptLocation()) }
+    }
+
+    /// The act/scene running at a point in the script: the last one starting at or before it (Decision 72).
+    func scene(at location: ScriptLocation) -> ShowScene? {
+        scenesByStart.last { ($0.start ?? location) <= location }
+    }
+
+    /// Acts/scenes for a page header: the one still running at the top of the page, then any starting on it.
+    func actScenes(onPage index: Int) -> [ShowScene] {
+        let sorted = scenesByStart
+        let carried = sorted.last { ($0.start?.pageIndex ?? 0) < index }
+        return (carried.map { [$0] } ?? []) + sorted.filter { $0.start?.pageIndex == index }
+    }
 
     var sortedProps: [Prop] {
         (props ?? []).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }

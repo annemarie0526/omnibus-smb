@@ -9,21 +9,68 @@ import SwiftData
     /// Where the dot sits on the page. Its `lineText` is the script line the dot is tied to,
     /// re-read whenever the dot is moved.
     var location = ScriptLocation()
-    /// Raw value of `StageArea` (Decision 56).
-    var stageAreaRaw: String = StageArea.center.rawValue
+    /// Raw value of `StageArea` (Decision 56); "" for none. Optional since Decision 71.
+    var stageAreaRaw: String = ""
     /// `nil` if the character was deleted; the dot stays and shows as "No character" (Decision 60).
     var character: ShowCharacter?
     var show: Show?
 
-    init(location: ScriptLocation, stageArea: StageArea = .center) {
+    // Optional movement details (Decision 71). Any combination can be set; places are typed freely.
+    var enters: Bool = false
+    var entersFrom: String = ""
+    var exits: Bool = false
+    var exitsTo: String = ""
+    var crosses: Bool = false
+    var crossesTo: String = ""
+    /// Raw value of `Posture`; "" for none.
+    var postureRaw: String = ""
+
+    init(location: ScriptLocation, stageArea: StageArea? = nil) {
         self.location = location
-        self.stageAreaRaw = stageArea.rawValue
+        self.stageAreaRaw = stageArea?.rawValue ?? ""
     }
 
-    var stageArea: StageArea {
-        get { StageArea(rawValue: stageAreaRaw) ?? .center }
-        set { stageAreaRaw = newValue.rawValue }
+    var stageArea: StageArea? {
+        get { StageArea(rawValue: stageAreaRaw) }
+        set { stageAreaRaw = newValue?.rawValue ?? "" }
     }
+
+    var posture: Posture? {
+        get { Posture(rawValue: postureRaw) }
+        set { postureRaw = newValue?.rawValue ?? "" }
+    }
+
+    /// What's set, in the order it happens. `short` gives SM shorthand for the page
+    /// ("ENT SL door · DSL · X DC · SIT"); otherwise full words for lists ("Enters from SL door · …").
+    func details(short: Bool) -> [String] {
+        /// "Exits to UR" with a place, just "Exits" without one ("to"/"from" only appear before a place).
+        func with(_ verb: String, _ word: String, _ place: String) -> String {
+            let place = place.trimmingCharacters(in: .whitespaces)
+            if place.isEmpty { return verb }
+            return short ? "\(verb) \(place)" : "\(verb) \(word) \(place)"
+        }
+        var parts: [String] = []
+        if enters { parts.append(with(short ? "ENT" : "Enters", "from", entersFrom)) }
+        if let stageArea { parts.append(short ? stageArea.rawValue : stageArea.name) }
+        if crosses { parts.append(with(short ? "X" : "Crosses", "to", crossesTo)) }
+        if let posture { parts.append(short ? posture.shorthand : posture.name) }
+        if exits { parts.append(with(short ? "EXIT" : "Exits", "to", exitsTo)) }
+        return parts
+    }
+
+    /// "Harpagon · ENT SL door · X DSL · SIT", as drawn beside the dot (Decision 71).
+    var pageLabel: String {
+        ([character?.name ?? "No character"] + details(short: true)).joined(separator: " · ")
+    }
+}
+
+/// Sitting down or standing up. Raw values are persisted — never change them.
+nonisolated enum Posture: String, CaseIterable, Identifiable, Sendable {
+    case sits, stands
+
+    var id: Self { self }
+    var name: String { self == .sits ? "Sits" : "Stands" }
+    var shorthand: String { self == .sits ? "SIT" : "STAND" }
 }
 
 /// The nine stage areas (Decision 56). Left and right are the actor's, facing the audience.
@@ -85,6 +132,15 @@ extension Show {
         return BlockingColor.allCases.min { a, b in
             used.count { $0 == a } < used.count { $0 == b }
         } ?? .red
+    }
+
+    /// Places to suggest while typing where someone enters from, exits to, or crosses to: every place already
+    /// used in this show, plus the nine stage areas.
+    var blockingPlaces: [String] {
+        let typed = (blockingDots ?? []).flatMap { [$0.entersFrom, $0.exitsTo, $0.crossesTo] }
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let unique = Set(typed).subtracting(StageArea.allCases.map(\.rawValue))
+        return unique.sorted { $0.localizedStandardCompare($1) == .orderedAscending } + StageArea.allCases.map(\.rawValue)
     }
 
     /// All dots in script order.

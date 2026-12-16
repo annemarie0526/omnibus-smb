@@ -122,6 +122,42 @@ func makePDF(lines: [String], password: String? = nil) throws -> Data {
         #expect(cue.note == "Preshow")
     }
 
+    @Test func calloutLabelsSurviveSaveAndRefetch() throws {
+        let show = try makeShow()
+        show.cues?.first?.goLabel = LabelOffset(dx: -0.25, dy: 0.01)
+        let fs = FrenchScene(number: "3", start: ScriptLocation(pageIndex: 1))
+        context.insert(fs); fs.show = show
+        fs.startLabel = LabelOffset(dx: 0.1)
+        try context.save()
+        let fresh = ModelContext(container)
+        let cue = try #require(try fresh.fetch(FetchDescriptor<Cue>()).first)
+        #expect(cue.goLabel == LabelOffset(dx: -0.25, dy: 0.01))
+        #expect(cue.standbyLabel == nil)
+        #expect(try fresh.fetch(FetchDescriptor<FrenchScene>()).first { $0.number == "3" }?.startLabel == LabelOffset(dx: 0.1))
+    }
+
+    @Test func actSceneStartsGiveTheSceneAtAPoint() throws {
+        let show = try makeShow()
+        func scene(_ number: String, page: Int?, y: Double = 0) -> ShowScene {
+            let scene = ShowScene(number: number)
+            context.insert(scene); scene.show = show
+            scene.start = page.map { ScriptLocation(pageIndex: $0, y: y) }
+            return scene
+        }
+        let s11 = scene("1.1", page: 2, y: 0.1)
+        let s12 = scene("1.2", page: 5, y: 0.6)
+        _ = scene("1.3", page: nil)  // not marked: ignored
+        #expect(show.scene(at: ScriptLocation(pageIndex: 1, y: 0.9)) == nil)
+        #expect(show.scene(at: ScriptLocation(pageIndex: 2, y: 0.1)) == s11)
+        #expect(show.scene(at: ScriptLocation(pageIndex: 5, y: 0.5)) == s11)
+        #expect(show.scene(at: ScriptLocation(pageIndex: 5, y: 0.7)) == s12)
+        #expect(show.actScenes(onPage: 5) == [s11, s12])
+        #expect(show.actScenes(onPage: 9) == [s12])
+        try context.save()
+        let fresh = try #require(try ModelContext(container).fetch(FetchDescriptor<ShowScene>()).first { $0.number == "1.2" })
+        #expect(fresh.start == ScriptLocation(pageIndex: 5, y: 0.6))
+    }
+
     @Test func unknownCueTypeReadsAsOther() throws {
         let cue = Cue(number: "9", type: .sound, standby: .init(), go: .init())
         cue.typeRaw = "PYRO"
@@ -790,13 +826,47 @@ func makePDF(lines: [String], password: String? = nil) throws -> Data {
         #expect(show.blockingDots(onPage: 2) == [early, late])
     }
 
-    @Test func stageAreaRoundTripsAndUnknownValuesFallBackToCenter() {
+    @Test func stageAreaIsOptional() {
         let dot = show.addBlockingDot(at: ScriptLocation(), in: context)
+        #expect(dot.stageArea == nil)
         dot.stageArea = .downLeft
         #expect(dot.stageAreaRaw == "DSL")
+        dot.stageArea = nil
+        #expect(dot.stageAreaRaw == "")
         dot.stageAreaRaw = "OFFSTAGE"
-        #expect(dot.stageArea == .center)
+        #expect(dot.stageArea == nil)
         #expect(Set(StageArea.groundPlan.joined()) == Set(StageArea.allCases))
+    }
+
+    @Test func movementDetailsReadAsShorthandAndWords() {
+        let dot = show.addBlockingDot(at: ScriptLocation(), in: context)
+        dot.character = character("Harpagon")
+        #expect(dot.pageLabel == "Harpagon")
+        dot.enters = true; dot.entersFrom = " SL door "
+        dot.stageArea = .downLeft
+        dot.crosses = true; dot.crossesTo = "DS of table"
+        dot.posture = .sits
+        dot.exits = true // no place given
+        #expect(dot.pageLabel == "Harpagon · ENT SL door · DSL · X DS of table · SIT · EXIT")
+        #expect(dot.details(short: false) == ["Enters from SL door", "Downstage Left", "Crosses to DS of table", "Sits", "Exits"])
+        dot.postureRaw = "KNEELS"
+        #expect(dot.posture == nil)
+    }
+
+    @Test func placesSuggestPlacesUsedBeforeThenStageAreas() {
+        let a = show.addBlockingDot(at: ScriptLocation(), in: context)
+        a.entersFrom = "SL door"; a.crossesTo = "DSL"
+        let b = show.addBlockingDot(at: ScriptLocation(), in: context)
+        b.exitsTo = "Vom 2"; b.entersFrom = "SL door "
+        #expect(show.blockingPlaces == ["SL door", "Vom 2"] + StageArea.allCases.map(\.rawValue))
+    }
+
+    @Test func movementSurvivesSaveAndRefetch() throws {
+        let dot = show.addBlockingDot(at: ScriptLocation(), in: context)
+        dot.enters = true; dot.entersFrom = "UC arch"; dot.posture = .stands
+        try context.save()
+        let fresh = try #require(try ModelContext(container).fetch(FetchDescriptor<BlockingDot>()).first)
+        #expect(fresh.enters && fresh.entersFrom == "UC arch" && fresh.posture == .stands && !fresh.exits)
     }
 
     @Test func deletingACharacterKeepsItsDots() throws {
@@ -966,5 +1036,137 @@ func makePDF(lines: [String], password: String? = nil) throws -> Data {
         context.delete(show)
         try context.save()
         #expect(try context.fetchCount(FetchDescriptor<LineNote>()) == 0)
+    }
+}
+
+@MainActor @Suite struct BreakTimerTests {
+    let container: ModelContainer
+    var context: ModelContext { container.mainContext }
+    let show: Show
+
+    init() throws {
+        container = try ShowStore.makeContainer(inMemory: true)
+        show = Show(name: "The Miser")
+        container.mainContext.insert(show)
+    }
+
+    /// A local time on a fixed day, so the clock text doesn't depend on the test machine's time zone.
+    func time(_ hour: Int, _ minute: Int, day: Int = 16) throws -> Date {
+        try #require(Calendar.current.date(from: DateComponents(year: 2027, month: 2, day: day, hour: hour, minute: minute)))
+    }
+
+    @Test func clockFollowsThe50MinuteAnd110Rules() throws {
+        let report = show.newReport(.rehearsal, in: context)
+        let start = try time(14, 0)
+        report.startRehearsal(at: start)
+        #expect(report.timerReading(at: start.addingTimeInterval(44 * 60))?.stage == .working)
+        #expect(report.timerReading(at: start.addingTimeInterval(45 * 60))?.stage == .warning)
+        #expect(report.timerReading(at: start.addingTimeInterval(50 * 60))?.stage == .breakDue)
+        #expect(report.timerReading(at: start.addingTimeInterval(52 * 60))?.remaining == -120)
+
+        report.toggleExtended()
+        #expect(report.timerReading(at: start.addingTimeInterval(64 * 60))?.stage == .working)
+        #expect(report.timerReading(at: start.addingTimeInterval(65 * 60))?.stage == .warning)
+        #expect(report.timerReading(at: start.addingTimeInterval(70 * 60))?.stage == .breakDue)
+
+        report.takeBreak(at: start.addingTimeInterval(70 * 60))
+        #expect(report.timerReading(at: start.addingTimeInterval(79 * 60))?.stage == .onBreak)
+        #expect(report.timerReading(at: start.addingTimeInterval(80 * 60))?.stage == .breakOver)
+    }
+
+    @Test func breaksAreWrittenToTheReportInTheApprovedFormat() throws {
+        let report = show.newReport(.rehearsal, in: context)
+        report.setNoteText("Ms. Hulse 5 min late", for: Report.breakSectionKey, in: context)
+        report.startRehearsal(at: try time(14, 0))
+        #expect(report.startTime == "2:00 pm")
+
+        report.takeBreak(at: try time(14, 50))
+        report.endBreak(at: try time(14, 56), in: context)
+        #expect(report.timerPhase == .working)
+        #expect(report.timerExtended == false)
+
+        report.toggleExtended()
+        report.takeBreak(at: try time(16, 6))
+        report.endBreak(at: try time(16, 16), in: context)
+        #expect(report.timerExtended == false) // the next block is 50 minutes again
+
+        #expect(report.noteText(for: Report.breakSectionKey) == """
+            Ms. Hulse 5 min late
+            5-minute break 2:50–2:56 pm (after 50 min of work; 50 min total)
+            10-minute break 4:06–4:16 pm (after 1:10 of work; 2:06 total)
+            """)
+    }
+
+    @Test func breakAcrossNoonShowsBothAmAndPm() throws {
+        let report = show.newReport(.rehearsal, in: context)
+        report.startRehearsal(at: try time(11, 8))
+        report.takeBreak(at: try time(11, 58))
+        #expect(report.breakLine(endingAt: try time(12, 4)) == "5-minute break 11:58 am–12:04 pm (after 50 min of work; 50 min total)")
+    }
+
+    @Test func endingRehearsalLogsABreakInProgressAndFillsTheEndTime() throws {
+        let report = show.newReport(.rehearsal, in: context)
+        report.startRehearsal(at: try time(14, 0))
+        report.takeBreak(at: try time(14, 50))
+        report.endRehearsal(at: try time(15, 0), in: context)
+        #expect(report.timerPhase == nil)
+        #expect(report.endTime == "3:00 pm")
+        #expect(report.noteText(for: Report.breakSectionKey) == "5-minute break 2:50–3:00 pm (after 50 min of work; 50 min total)")
+
+        // Times already typed are never overwritten.
+        let typed = show.newReport(.rehearsal, in: context)
+        typed.startTime = "1:55 pm"
+        typed.endTime = "6:00 pm"
+        typed.startRehearsal(at: try time(14, 0))
+        typed.endRehearsal(at: try time(17, 0), in: context)
+        #expect(typed.startTime == "1:55 pm")
+        #expect(typed.endTime == "6:00 pm")
+    }
+
+    @Test func timerUsesTodaysReportOrStartsOne() throws {
+        let yesterday = show.newReport(.rehearsal, on: try time(10, 0, day: 15), in: context)
+        let now = try time(10, 0)
+        let today = show.timerReport(now: now, in: context)
+        #expect(today !== yesterday)
+        #expect(today.number == 2)
+        #expect(Calendar.current.isDate(today.date, inSameDayAs: now))
+        #expect(show.timerReport(now: now, in: context) === today) // reused, not duplicated
+
+        // A timer still running (e.g. past midnight) keeps writing to its own report.
+        yesterday.startRehearsal(at: try time(22, 0, day: 15))
+        #expect(show.timerReport(now: now, in: context) === yesterday)
+    }
+
+    @Test func alertsWarnFiveMinutesBeforeTheBreakAndAtItsEnd() throws {
+        let report = show.newReport(.rehearsal, in: context)
+        let start = try time(14, 0)
+        report.startRehearsal(at: start)
+        let working = report.timerAlerts(at: start)
+        #expect(working.map(\.id) == ["breakTimer.warning", "breakTimer.due"])
+        #expect(working.map(\.date) == [start.addingTimeInterval(45 * 60), start.addingTimeInterval(50 * 60)])
+        #expect(working[0].body == "Let the director know: 5-minute break due at 2:50 pm.")
+
+        report.toggleExtended()
+        #expect(report.timerAlerts(at: start).map(\.date) == [start.addingTimeInterval(65 * 60), start.addingTimeInterval(70 * 60)])
+
+        report.takeBreak(at: start.addingTimeInterval(70 * 60))
+        let onBreak = report.timerAlerts(at: start.addingTimeInterval(70 * 60))
+        #expect(onBreak.map(\.id) == ["breakTimer.breakOver"])
+        #expect(onBreak.first?.date == start.addingTimeInterval(80 * 60))
+
+        report.endRehearsal(at: start.addingTimeInterval(75 * 60), in: context)
+        #expect(report.timerAlerts(at: start).isEmpty)
+    }
+
+    @Test func timerStateSurvivesSaveAndRefetch() throws {
+        let report = show.newReport(.rehearsal, in: context)
+        report.startRehearsal(at: try time(14, 0))
+        report.toggleExtended()
+        try context.save()
+        let fresh = ModelContext(container)
+        let fetched = try #require(try fresh.fetch(FetchDescriptor<Report>()).first)
+        #expect(fetched.timerPhase == .working)
+        #expect(fetched.timerExtended)
+        #expect(fetched.timerWorkStart == (try time(14, 0)))
     }
 }

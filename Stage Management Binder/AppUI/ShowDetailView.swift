@@ -19,6 +19,7 @@ struct ShowDetailView: View {
 
     let show: Show
     @State private var section = BinderSection.script
+    @State private var showingTimer = false
 
     var body: some View {
         Group {
@@ -62,7 +63,14 @@ struct ShowDetailView: View {
                 }
                 .pickerStyle(.menu)
             }
+            ToolbarItem(placement: .primaryAction) {
+                // Filled icon while a rehearsal is being timed.
+                Button("Rehearsal Timer", systemImage: show.runningTimerReport == nil ? "timer" : "timer.circle.fill") {
+                    showingTimer = true
+                }
+            }
         }
+        .fullScreen(isPresented: $showingTimer) { RehearsalTimerView(show: show) }
     }
 }
 

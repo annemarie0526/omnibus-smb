@@ -2,6 +2,26 @@
 
 Newest first. "Owner" means AnneMarie Giannandrea.
 
+## 2026-12-16 — Rehearsal break timer moved up from M4
+
+| # | Decision | By |
+|---|---|---|
+| 78 | **Replaces the 55 minutes in Decision 74:** the default work block is **50 minutes** (warning at 45), as in the brief; the owner had mistyped 55. The extended block stays 1:10 (warning at 1:05). | Owner |
+| 79 | Dragging cue, French scene, and act/scene markers (and blocking dots) is measured against the page rather than the marker being moved, and wins over scrolling on iPad. The labels were jumpy and fell short of the pointer. | Claude (owner's report) |
+| 74 | Apple Pencil handwriting (M3 step 3) is paused; the rehearsal break timer (F-016, planned for M4) is built now. Break rules: a **55-minute** work block with a 5-minute break (the default), or extended to **1:10** with a 10-minute break, with a warning **5 minutes** before the break is due. This replaces the brief's "50 minutes". After each break the next block is 55 minutes again. | Owner |
+| 75 | Each break is written automatically as a line in the rehearsal report's "Lateness/In and Out/Breaks" section, e.g. "5-minute break 3:55–4:01 pm (after 55 min of work; 1:55 total)", and can be edited or deleted like any typed note. "Total" is time since Start Rehearsal. The report's start and end times are filled in from Start/End Rehearsal only if they're blank. (The brief's separate `BreakTimingLog` records aren't needed.) | Owner (Claude: wording) |
+| 76 | When a break's countdown reaches zero there's an alert, and the clock keeps counting the overtime in red until **We're Back** is tapped; the report logs the actual break. Alerts (5-minute warning, break due, break over) are scheduled system notifications with the default sound, so they arrive with the app in the background, and also show while it's open. | Owner (Claude: details) |
+| 77 | The timer opens from a **Rehearsal Timer** button in the show's toolbar and writes to today's rehearsal report, starting one (numbered, venue copied) if there isn't one. Its state is saved on that report, so closing the timer or quitting the app doesn't stop it. | Owner |
+
+## 2026-12-15 — Change requests during M3 (movable markers, richer blocking, shortcuts, auto scene)
+
+| # | Decision | By |
+|---|---|---|
+| 70 | Cue standby/GO markers, French scene starts, and act/scene starts can be dragged in the script reader like blocking dots. Each has a small **point** (the exact moment, which can be mid-word) and a **label**. Dragging the label moves both until the point has been moved on its own; dragging the point separates them and draws a thin callout line from the label to the point. Right-click / long press a label ▸ **Remove Callout Line** rejoins them. Markers can't be moved in the calling view. Stored as offsets (`LabelOffset`), so nothing is lost if a page renders at another size. | Owner (Claude: interaction) |
+| 71 | Blocking dots can also record **enters (from where)**, **exits (to where)**, **crosses (to where)**, and **sits / stands**. All optional, any combination; the stage area is now optional too. Places are typed freely, with suggestions from places already used in the show plus the 9 stage areas. The page shows SM shorthand ("Harpagon · ENT SL door · X DSL · SIT"); lists show full words. | Owner |
+| 72 | Each act/scene's start is marked once in the script (**+ ▸ Act/Scene Start**, or right-click ▸ **Mark Act/Scene Start Here**) and shown as a movable marker. A line note then fills in its act/scene from where it's placed (still changeable), and the reader's header shows the current act/scene. | Owner |
+| 73 | Keyboard shortcuts in the script reader: **L** = line note, **B** = blocking dot (no modifier keys). With the pointer over the page, the note or dot is created right there; otherwise the key switches to tap-to-place. | Owner |
+
 ## 2026-12-15 — App icon (made in a separate session; renumbered from 54–55 on merge)
 
 | # | Decision | By |
