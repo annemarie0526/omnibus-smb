@@ -42,10 +42,9 @@ struct LineNoteEntry: View {
                         Text("Choose…").tag(nil as ShowCharacter?)
                         ForEach(show.sortedCharacters) { Text($0.name).tag($0 as ShowCharacter?) }
                     }
-                    Picker("Act.Scene", selection: $scene) {
-                        Text("None").tag(nil as ShowScene?)
-                        ForEach(show.sortedScenes) { Text($0.number).tag($0 as ShowScene?) }
-                    }
+                    // The shared picker (PaperworkViews.swift). An inline Picker here failed to compile for a
+                    // real iPad ("ShowScene must conform to Hashable", a compiler quirk with @Model types).
+                    ScenePicker(title: "Act.Scene", scenes: show.sortedScenes, selection: $scene)
                 }
                 Section("Correct Line") { TextField("The line as written", text: $correctLine, axis: .vertical) }
                 Section("Description") { TextField("e.g. “Reason” instead of “bearing” (optional)", text: $details, axis: .vertical) }
@@ -198,10 +197,7 @@ private struct LineNoteEditor: View {
                 Text("None").tag(nil as ShowCharacter?)
                 ForEach(show?.sortedCharacters ?? []) { Text($0.name).tag($0 as ShowCharacter?) }
             }
-            Picker("Act.Scene", selection: $note.scene) {
-                Text("None").tag(nil as ShowScene?)
-                ForEach(show?.sortedScenes ?? []) { Text($0.number).tag($0 as ShowScene?) }
-            }
+            ScenePicker(title: "Act.Scene", scenes: show?.sortedScenes ?? [], selection: $note.scene)
             TextField("Description", text: $note.details, axis: .vertical)
             TextField("Correct line", text: $note.correctLine, axis: .vertical)
             Toggle("Actor has reviewed it", isOn: $note.actorReviewed)
