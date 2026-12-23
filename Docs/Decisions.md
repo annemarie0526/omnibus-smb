@@ -2,6 +2,12 @@
 
 Newest first. "Owner" means AnneMarie Giannandrea.
 
+## 2026-12-23 — Calling view
+
+| # | Decision | By |
+|---|---|---|
+| 81 | French scene and act/scene tags are hidden in the calling view, so the page shows only cues. The French scene number is also gone from the calling view's title, which now shows just the page number. The script reader is unchanged. | Owner (Claude: title) |
+
 ## 2026-12-16 — Rehearsal break timer moved up from M4
 
 | # | Decision | By |

@@ -213,6 +213,7 @@ struct ScriptPageView: View {
     }
 
     /// Everything that starts on this page: cue standbys, cue GOs, French scene starts, and act/scene starts.
+    /// While calling, cues only.
     private var markers: [Marker] {
         var result: [Marker] = []
         for cue in show.cues ?? [] {
@@ -230,6 +231,8 @@ struct ScriptPageView: View {
                                      setPoint: { cue.go = $0 }, setLabel: { cue.goLabel = $0 }))
             }
         }
+        // Only cues matter while calling (Decision 81).
+        if isCalling { return result }
         for scene in show.frenchScenes ?? [] where scene.start.pageIndex == pageIndex {
             result.append(Marker(id: "\(scene.persistentModelID)", text: "FS \(scene.number)", location: scene.start, label: scene.startLabel,
                                  color: .gray, filled: true, onTap: nil,

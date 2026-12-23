@@ -73,7 +73,7 @@ SwiftData + CloudKit requires these, and the CloudKit schema can only grow once 
 - `nil`: the label sits next to the point; dragging the label moves the point (the location and its `lineText` are re-read).
 - set: a callout line runs from the label to the point. Dragging the point moves only the point (the offset is adjusted so the label stays still); dragging the label moves only the label.
 
-Every drag is measured in the page's named coordinate space (`MarkerGeometry.space`), not the dragged view's own, because the label moves during the drag (Decision 79). **Remove Callout Line** sets the offset back to `nil`. The calling view passes no edit handler, so markers are drawn but can't be moved there. `Show.scene(at:)` returns the last act/scene whose `start` is at or before a location; line notes use it to fill in their scene, and the reader header shows it.
+Every drag is measured in the page's named coordinate space (`MarkerGeometry.space`), not the dragged view's own, because the label moves during the drag (Decision 79). **Remove Callout Line** sets the offset back to `nil`. The calling view draws only cue markers (Decision 81) and passes no edit handler, so they can't be moved there. `Show.scene(at:)` returns the last act/scene whose `start` is at or before a location; line notes use it to fill in their scene, and the reader header shows it.
 
 Keyboard shortcuts L and B (Decision 73) are hidden buttons in `ScriptReaderView`. A `PointerTracker` (a plain class, deliberately not observed so hovering doesn't redraw the page) remembers where the pointer is over the page, so the note or dot can be created at the pointer.
 
