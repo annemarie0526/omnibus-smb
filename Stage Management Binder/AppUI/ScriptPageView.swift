@@ -112,7 +112,7 @@ struct ScriptPageView: View {
     }
 
     /// Blocking: the words locked to the left margin, a small dot at the exact spot, and a line joining them
-    /// (Decision 85). Dragging the dot leaves the note where it is; a note only slides up and down the margin.
+    /// (Decision 85). Notes run down the margin in the order the actions happen (Decision 87).
     @ViewBuilder
     private func blockingLayer(size: CGSize, location: @escaping (CGPoint) -> ScriptLocation) -> some View {
         let spots = blockingSpots(in: size)
@@ -180,12 +180,16 @@ struct ScriptPageView: View {
         return DragGesture(minimumDistance: 3, coordinateSpace: .named(MarkerGeometry.space))
             .onChanged { blockingDrag = dragged($0) }
             .onEnded { value in
-                let end = dragged(value).current
+                let drag = dragged(value)
+                let end = drag.current
+                blockingDrag = drag
+                // Where the note is really drawn: it can't be dragged past the notes before and after it.
+                let noteY = blockingSpots(in: size).first { $0.id == spot.id }?.noteY ?? end.y
                 blockingDrag = nil
                 if part == .point {
                     onMoveDot?(spot.dot, location(keepOutOfMargin(end, in: size))) // re-reads the line it's now on
                 } else {
-                    spot.dot.noteY = Double(min(max(end.y / size.height, 0), 1)) // up and down only
+                    spot.dot.noteY = Double(min(max(noteY / size.height, 0), 1)) // up and down only
                 }
             }
     }

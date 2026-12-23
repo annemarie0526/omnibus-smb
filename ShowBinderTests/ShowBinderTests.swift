@@ -837,13 +837,39 @@ func makePDF(lines: [String], password: String? = nil) throws -> Data {
         #expect(fresh.location.y == 0.6 && fresh.location.lineText == "Newer line")
     }
 
+    @Test func movingADotPastAnotherReordersTheNotes() {
+        let a = show.addBlockingDot(at: ScriptLocation(pageIndex: 0, x: 0.4, y: 0.2), in: context)
+        let b = show.addBlockingDot(at: ScriptLocation(pageIndex: 0, x: 0.4, y: 0.5), in: context)
+        a.moveDot(to: ScriptLocation(pageIndex: 0, x: 0.4, y: 0.4)) // still first: its note stays put
+        #expect(show.blockingDots(onPage: 0) == [a, b])
+        #expect(a.preferredNoteY == 0.2)
+        a.moveDot(to: ScriptLocation(pageIndex: 0, x: 0.4, y: 0.6)) // now after b: its note goes with it
+        #expect(show.blockingDots(onPage: 0) == [b, a])
+        #expect(a.preferredNoteY == 0.6 && b.preferredNoteY == 0.5)
+        a.moveDot(to: ScriptLocation(pageIndex: 0, x: 0.4, y: 0.3)) // and back again
+        #expect(show.blockingDots(onPage: 0) == [a, b])
+        #expect(a.preferredNoteY == 0.3)
+    }
+
+    @Test func dotsOnOneLineAreOrderedLeftToRight() {
+        let line = "Get out of here at once"
+        let order = BlockingOrder.sorted([
+            ScriptLocation(pageIndex: 0, x: 0.7, y: 0.300, lineText: line),
+            ScriptLocation(pageIndex: 0, x: 0.3, y: 0.305, lineText: line), // lower, but earlier in the line
+            ScriptLocation(pageIndex: 0, x: 0.1, y: 0.330, lineText: "answer me back"),
+            ScriptLocation(pageIndex: 0, x: 0.1, y: 0.800, lineText: line), // the same words again further down
+            ScriptLocation(pageIndex: 0, x: 0.9, y: 0.100), // no text there
+        ])
+        #expect(order == [4, 1, 0, 2, 3])
+    }
+
     @Test func marginNotesNeverCoverEachOther() {
         // Room for everyone: nothing moves.
         #expect(BlockingMargin.stack(centers: [100, 200], heights: [20, 20], pageHeight: 800) == [100, 200])
         // Same height on the page: the second is pushed below the first.
         #expect(BlockingMargin.stack(centers: [100, 100], heights: [20, 40], pageHeight: 800) == [100, 134])
-        // Results come back in the order given, not top to bottom.
-        #expect(BlockingMargin.stack(centers: [105, 100], heights: [20, 20], pageHeight: 800) == [124, 100])
+        // Notes stay in the order the actions happen, even if an earlier one was left lower down.
+        #expect(BlockingMargin.stack(centers: [105, 100], heights: [20, 20], pageHeight: 800) == [105, 129])
         // At the bottom of the page, notes are pushed up instead of off the page; at the top, down.
         #expect(BlockingMargin.stack(centers: [790, 795], heights: [20, 20], pageHeight: 800) == [766, 790])
         #expect(BlockingMargin.stack(centers: [0], heights: [20], pageHeight: 800) == [10])

@@ -36,10 +36,14 @@ import SwiftData
     /// Where the margin note wants to sit (0–1 down the page), before notes are spaced apart.
     var preferredNoteY: Double { noteY ?? location.y }
 
-    /// Moves only the dot. The margin note stays at the height it already had.
+    /// Moves the dot. The margin note stays at the height it already had, unless the dot passed another one: then
+    /// the action happens in a different order, so the note moves level with its dot (Decision 87).
     func moveDot(to newLocation: ScriptLocation) {
+        let page = location.pageIndex
+        let before = show?.blockingDots(onPage: page)
         noteY = preferredNoteY
         location = newLocation
+        if show?.blockingDots(onPage: page) != before { noteY = nil }
     }
 
     var stageArea: StageArea? {
@@ -76,23 +80,42 @@ import SwiftData
     }
 }
 
+/// The order blocking happens in.
+nonisolated enum BlockingOrder {
+    /// Two dots on the same script line can be this far apart in height (0–1 of the page), because a dot counts as
+    /// on a line when it's within `PageGeometry.lineSearchTolerance` above or below it.
+    static let sameLine = 0.03
+
+    /// Positions in `locations`, earliest action first: by page, then line, then left to right along a line. On the
+    /// same line the dots' small height differences are ignored, so the word each one sits on decides.
+    static func sorted(_ locations: [ScriptLocation]) -> [Int] {
+        let lineY = locations.map { a in
+            guard let line = a.lineText else { return a.y }
+            return locations.filter { $0.pageIndex == a.pageIndex && $0.lineText == line && abs($0.y - a.y) <= sameLine }
+                .map(\.y).min() ?? a.y
+        }
+        return locations.indices.sorted {
+            (locations[$0].pageIndex, lineY[$0], locations[$0].x, $0) < (locations[$1].pageIndex, lineY[$1], locations[$1].x, $1)
+        }
+    }
+}
+
 /// Spaces the blocking notes in a page's left margin so they never cover each other.
 nonisolated enum BlockingMargin {
     static let gap: Double = 4
 
-    /// Takes each note's preferred center and its height, and returns the centers to draw at, in the same order.
-    /// Notes keep their top-to-bottom order: one that would overlap the note above is pushed down, and notes that
+    /// Takes each note's preferred center and its height, in the order the actions happen, and returns the centers
+    /// to draw at. Notes always run down the margin in that order (Decision 87): one that would overlap or sit above the previous note is pushed down, and notes that
     /// would run off the bottom are pushed back up. (Only a margin too full to hold every note can overlap.)
     static func stack(centers: [Double], heights: [Double], pageHeight: Double) -> [Double] {
-        let order = centers.indices.sorted { (centers[$0], $0) < (centers[$1], $1) }
         var tops = centers
         var free = 0.0
-        for i in order {
+        for i in centers.indices {
             tops[i] = max(centers[i] - heights[i] / 2, free)
             free = tops[i] + heights[i] + gap
         }
         var limit = pageHeight
-        for i in order.reversed() {
+        for i in centers.indices.reversed() {
             tops[i] = max(min(tops[i], limit - heights[i]), 0)
             limit = tops[i] - gap
         }
@@ -179,8 +202,11 @@ extension Show {
         return unique.sorted { $0.localizedStandardCompare($1) == .orderedAscending } + StageArea.allCases.map(\.rawValue)
     }
 
-    /// All dots in script order.
-    var sortedBlockingDots: [BlockingDot] { (blockingDots ?? []).sorted { $0.location < $1.location } }
+    /// All dots in the order the actions happen.
+    var sortedBlockingDots: [BlockingDot] {
+        let dots = blockingDots ?? []
+        return BlockingOrder.sorted(dots.map(\.location)).map { dots[$0] }
+    }
 
     func blockingDots(onPage index: Int) -> [BlockingDot] {
         sortedBlockingDots.filter { $0.location.pageIndex == index }
