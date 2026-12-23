@@ -74,6 +74,7 @@ private struct ReportEditor: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
         }
+        .breakTimerBar()
         .interactiveDismissDisabled()
         .presentationSizing(.page)
     }

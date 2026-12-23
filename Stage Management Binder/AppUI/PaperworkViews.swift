@@ -30,6 +30,7 @@ struct EditorSheet<Content: View>: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.disabled(!canSave) }
             }
         }
+        .breakTimerBar()
         .interactiveDismissDisabled()
     }
 }

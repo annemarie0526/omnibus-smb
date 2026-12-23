@@ -19,6 +19,7 @@ struct CallingView: View {
                 ScriptPageView(show: show, page: page, pageIndex: pageIndex, isCalling: true)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            BreakTimerBar(isDimmed: true)
             HStack(spacing: 12) {
                 bigButton("Previous", systemImage: "chevron.left") { pageIndex -= 1 }
                     .disabled(pageIndex == 0).keyboardShortcut(.leftArrow, modifiers: [])

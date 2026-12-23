@@ -2,8 +2,8 @@ import SwiftUI
 import SwiftData
 
 /// The rehearsal break timer (F-016, Decisions 74–77): a full-screen clock readable across the room.
-/// Closing this view doesn't stop the timer; its state is saved on the rehearsal report and the alerts are
-/// scheduled with the system.
+/// Minimizing this view doesn't stop the timer; it keeps showing in `BreakTimerBar`, its state is saved on the
+/// rehearsal report, and the alerts are scheduled with the system.
 struct RehearsalTimerView: View {
     let show: Show
     @Environment(\.modelContext) private var context
@@ -21,7 +21,7 @@ struct RehearsalTimerView: View {
             VStack(spacing: 16) {
                 header(now: now)
                 Spacer()
-                Text(clockText(reading))
+                Text(reading?.clockText ?? ReportTime.format(BreakPlan.standard.workMinutes * 60))
                     .font(.system(size: 220, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .minimumScaleFactor(0.3)
@@ -108,7 +108,7 @@ struct RehearsalTimerView: View {
     private var secondaryButtons: some View {
         HStack(spacing: 12) {
             bigButton("End Rehearsal", systemImage: "stop.fill", tint: .red) { confirmEnd = true }
-            bigButton("Close", systemImage: "xmark", tint: .gray) { dismiss() }
+            bigButton("Minimize", systemImage: "chevron.down", tint: .gray) { dismiss() }
         }
     }
 
@@ -120,14 +120,7 @@ struct RehearsalTimerView: View {
         .tint(tint)
     }
 
-    // MARK: Clock text
-
-    /// "49:59" counting down; "+1:20" once over; "50:00" before rehearsal starts.
-    private func clockText(_ reading: TimerReading?) -> String {
-        guard let reading else { return ReportTime.format(BreakPlan.standard.workMinutes * 60) }
-        if reading.remaining > 0 { return ReportTime.format(Int(reading.remaining.rounded(.up))) }
-        return "+" + ReportTime.format(Int(-reading.remaining))
-    }
+    // MARK: Caption
 
     private func caption(_ reading: TimerReading?) -> String {
         guard let reading, let report else {
@@ -145,15 +138,7 @@ struct RehearsalTimerView: View {
         }
     }
 
-    private func color(_ stage: TimerReading.Stage?) -> Color {
-        switch stage {
-        case nil: .gray
-        case .working?: .white
-        case .warning?: .orange
-        case .breakDue?, .breakOver?: .red
-        case .onBreak?: .green
-        }
-    }
+    private func color(_ stage: TimerReading.Stage?) -> Color { stage?.color ?? .gray }
 
     // MARK: Actions
 

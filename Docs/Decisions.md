@@ -2,6 +2,13 @@
 
 Newest first. "Owner" means AnneMarie Giannandrea.
 
+## 2026-12-23 — Break timer always visible
+
+| # | Decision | By |
+|---|---|---|
+| 82 | While a rehearsal is being timed, the timer is minimized to a bar at the bottom of the screen instead of disappearing. The bar shows on every screen, inside the editor sheets (above the on-screen keyboard), and dimmed in the calling view. Tapping it in the main window opens the full timer; in sheets and the calling view it only displays, so it can't be tapped by accident while writing or calling. | Owner (Claude: details) |
+| 83 | The bar turns orange at the 5-minute warning and red when a break is due or over, gets larger, and stays that way until the timer is updated. The system notifications of Decision 76 are kept, but a banner lasts only a few seconds and can be hidden by a Focus or by Settings, so the app no longer relies on it alone. If notifications are turned off for the app, the bar says "Alerts off". | Claude (owner's report of a missed end-of-break alert) |
+
 ## 2026-12-16 — Rehearsal break timer moved up from M4
 
 | # | Decision | By |

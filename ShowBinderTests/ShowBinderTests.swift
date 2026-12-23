@@ -1074,6 +1074,23 @@ func makePDF(lines: [String], password: String? = nil) throws -> Data {
         #expect(report.timerReading(at: start.addingTimeInterval(80 * 60))?.stage == .breakOver)
     }
 
+    @Test func minimizedBarShowsTheClockAndWhatIsNext() throws {
+        let report = show.newReport(.rehearsal, in: context)
+        let start = try time(14, 0)
+        func bar(at now: Date) throws -> String {
+            let reading = try #require(report.timerReading(at: now))
+            return "\(report.barCaption(reading)) | \(reading.clockText)"
+        }
+        report.startRehearsal(at: start)
+        #expect(try bar(at: start.addingTimeInterval(1)) == "5-minute break at 2:50 pm | 49:59")
+        #expect(try bar(at: start.addingTimeInterval(46 * 60)) == "Break soon: let the director know | 4:00")
+        #expect(try bar(at: start.addingTimeInterval(50 * 60)) == "The 5-minute break is due | +0:00")
+
+        report.takeBreak(at: start.addingTimeInterval(50 * 60))
+        #expect(try bar(at: start.addingTimeInterval(52 * 60)) == "On break, back at 2:55 pm | 3:00")
+        #expect(try bar(at: start.addingTimeInterval(56 * 60 + 20)) == "Break is over | +1:20")
+    }
+
     @Test func breaksAreWrittenToTheReportInTheApprovedFormat() throws {
         let report = show.newReport(.rehearsal, in: context)
         report.setNoteText("Ms. Hulse 5 min late", for: Report.breakSectionKey, in: context)
