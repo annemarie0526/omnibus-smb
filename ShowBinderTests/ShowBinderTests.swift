@@ -889,6 +889,44 @@ func makePDF(lines: [String], password: String? = nil) throws -> Data {
         try context.save()
         #expect(try context.fetchCount(FetchDescriptor<BlockingDot>()) == 0)
     }
+
+    // Handwritten blocking (Decision 81).
+
+    @Test func handwritingStartingWithACharacterLinksIt() {
+        let harpagon = character("Harpagon"), valere = character("Valère")
+        let laFleche = character("La Flèche")
+        _ = character("Mariane"); _ = character("Marianne's Maid")
+        #expect(show.characterAndNote(from: "HARP X DSL") == (harpagon, "X DSL"))
+        #expect(show.characterAndNote(from: "harpagon: sits") == (harpagon, "sits"))
+        #expect(show.characterAndNote(from: "VALERE ENT SR") == (valere, "ENT SR"))
+        #expect(show.characterAndNote(from: "La Fleche X DS of table") == (laFleche, "X DS of table"))
+        #expect(show.characterAndNote(from: "Mariane X UC") .0?.name == "Mariane") // full name beats a longer one
+    }
+
+    @Test func handwritingWithoutACharacterStaysAsWritten() {
+        _ = character("Harpagon"); _ = character("Mariane"); _ = character("Marianne's Maid")
+        _ = character("Cléante"); _ = character("Exito") // starts like EXIT
+        #expect(show.characterAndNote(from: "X DSL") == (nil, "X DSL"))          // too short to be a name
+        #expect(show.characterAndNote(from: "Ha X DSL") == (nil, "Ha X DSL"))    // 2 letters
+        #expect(show.characterAndNote(from: "Mari X UC") == (nil, "Mari X UC"))  // two characters start "Mari"
+        #expect(show.characterAndNote(from: "EXIT UC") == (nil, "EXIT UC"))      // shorthand, never a name
+        #expect(show.characterAndNote(from: "  all freeze ") == (nil, "all freeze"))
+        #expect(show.characterAndNote(from: "") == (nil, ""))
+    }
+
+    @Test func notesShowOnTheLabel() throws {
+        let dot = show.addBlockingDot(at: ScriptLocation(), in: context)
+        dot.inkData = Data([1])
+        #expect(dot.pageLabel == "Handwritten note") // not read yet
+        dot.note = "X DS of table"
+        #expect(dot.pageLabel == "X DS of table")
+        dot.character = character("Harpagon")
+        dot.posture = .sits
+        #expect(dot.pageLabel == "Harpagon · SIT · X DS of table")
+        try context.save()
+        let fresh = try #require(try ModelContext(container).fetch(FetchDescriptor<BlockingDot>()).first)
+        #expect(fresh.note == "X DS of table" && fresh.inkData == Data([1]))
+    }
 }
 
 /// Line notes (M3 step 2), using rows from the owner's Cherry Orchard sheet. Actor names are made up.
