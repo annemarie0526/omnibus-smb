@@ -260,7 +260,8 @@ struct BlockingListView: View {
 }
 
 extension BlockingColor {
-    var color: Color {
+    /// Usable anywhere (not just the main thread): `BlockingDot.color` reads it from the data model.
+    nonisolated var color: Color {
         switch self {
         case .red: .red
         case .orange: .orange
