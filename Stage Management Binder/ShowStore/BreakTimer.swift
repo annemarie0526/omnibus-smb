@@ -34,6 +34,11 @@ nonisolated struct TimerReading: Equatable, Sendable {
     let remaining: TimeInterval
     /// When the break is due, or when the break ends.
     let target: Date
+
+    /// "49:59" counting down; "+1:20" once over.
+    var clockText: String {
+        remaining > 0 ? ReportTime.format(Int(remaining.rounded(.up))) : "+" + ReportTime.format(Int(-remaining))
+    }
 }
 
 /// One scheduled system alert.
@@ -138,6 +143,18 @@ extension Report {
             return TimerReading(stage: remaining <= 0 ? .breakOver : .onBreak, remaining: remaining, target: end)
         case nil:
             return nil
+        }
+    }
+
+    /// The short text in the minimized timer bar (Decision 89), shown next to the clock.
+    func barCaption(_ reading: TimerReading) -> String {
+        let minutes = breakPlan.breakMinutes
+        return switch reading.stage {
+        case .working: "\(minutes)-minute break at \(ReportTime.clockText(reading.target))"
+        case .warning: "Break soon: let the director know"
+        case .breakDue: "The \(minutes)-minute break is due"
+        case .onBreak: "On break, back at \(ReportTime.clockText(reading.target))"
+        case .breakOver: "Break is over"
         }
     }
 

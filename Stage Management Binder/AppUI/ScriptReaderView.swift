@@ -211,7 +211,7 @@ struct ScriptReaderView: View {
     }
 
     /// Turns handwriting into a blocking note right away, with no confirmation (Decision 81). The dot goes
-    /// where the first stroke started, tied to that line, and the text goes in the margin (Decision 89); the ink is
+    /// where the first stroke started, tied to that line, and the text goes in the margin (Decision 91); the ink is
     /// kept. The text is read in the background: a first word naming a character ("HARP X DSL") links that character
     /// and is dropped from the note.
     private func addHandwriting(_ ink: HandwrittenInk, page: PDFPage, pageIndex: Int) {
@@ -267,6 +267,7 @@ private struct ActSceneStartPicker: View {
             .navigationTitle("Which Act/Scene Starts Here?")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
+        .breakTimerBar()
         .frame(minWidth: 380, minHeight: 420)
     }
 }

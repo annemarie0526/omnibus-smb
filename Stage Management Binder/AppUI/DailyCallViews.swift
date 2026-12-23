@@ -142,8 +142,9 @@ private struct DailyCallEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            .sheet(item: $editingBlock) { CallBlockEditor(block: $0) }
+            .sheet(item: $editingBlock) { CallBlockEditor(block: $0).breakTimerBar() }
         }
+        .breakTimerBar()
         .interactiveDismissDisabled()
         .presentationSizing(.page)
     }

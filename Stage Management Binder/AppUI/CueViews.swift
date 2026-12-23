@@ -69,6 +69,7 @@ struct CueEditor: View {
                 }
             }
         }
+        .breakTimerBar()
         .interactiveDismissDisabled()
     }
 }

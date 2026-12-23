@@ -10,7 +10,20 @@ Newest first. "Owner" means AnneMarie Giannandrea.
 | 86 | Details of 85: dragging the dot leaves the note where it is (as with cue callouts, Decision 70). A note can be dragged up and down the margin but never out of it. Notes wrap to the width of the page's own margin (measured from the script's text, 12–25% of the page; 15% on scans) and move apart so they don't cover each other. Dots stay just right of the margin. Existing blocking moves to the margin automatically, with nothing re-entered. | Claude |
 | 87 | If a dot is moved past another dot, so its action now happens before or after a different one, the margin notes reorder to match when the dot is dropped. Otherwise the note stays put, as in 86. | Owner |
 | 88 | Details of 87: the order is page, then line, then left to right along the line, and the Blocking list uses it too. The moved note goes level with its dot. A note can't be dragged past the notes before or after it, since that would contradict the script. | Claude |
-| 89 | Handwritten blocking works the same way: once read, the text goes to the left margin, and the dot marks where the first Pencil stroke started. This replaces "a blocking dot just left of the writing" in 81, which tied a note written over several lines to its middle line. | Owner (Claude: first stroke) |
+| 91 | Handwritten blocking works the same way: once read, the text goes to the left margin, and the dot marks where the first Pencil stroke started. This replaces "a blocking dot just left of the writing" in 81, which tied a note written over several lines to its middle line. | Owner (Claude: first stroke) |
+
+## 2026-12-23 — Break timer always visible
+
+| # | Decision | By |
+|---|---|---|
+| 89 | While a rehearsal is being timed, the timer is minimized to a bar at the bottom of the screen instead of disappearing. The bar shows on every screen, inside the editor sheets (above the on-screen keyboard), and dimmed in the calling view. Tapping it in the main window opens the full timer; in sheets and the calling view it only displays, so it can't be tapped by accident while typing or calling. In Write mode (Decision 81) the bar sits below the script page, outside the area the Pencil writes on. | Owner (Claude: details) |
+| 90 | The bar turns orange at the 5-minute warning and red when a break is due or over, with larger text, and stays that way until the timer is updated. The bar itself never changes height, so the script page doesn't move under the Pencil. The system notifications of Decision 76 are kept, but a banner lasts only a few seconds and can be hidden by a Focus or by Settings, so the app no longer relies on it alone. If notifications are turned off for the app, the bar says "Alerts off". | Claude (owner's report of a missed end-of-break alert) |
+
+## 2026-12-23 — Calling view
+
+| # | Decision | By |
+|---|---|---|
+| 83 | French scene and act/scene tags are hidden in the calling view, so the page shows only cues. The French scene number is also gone from the calling view's title, which now shows just the page number. The script reader is unchanged. | Owner (Claude: title) |
 
 ## 2026-12-16 — Apple Pencil handwriting (M3 step 3)
 

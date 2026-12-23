@@ -73,7 +73,7 @@ SwiftData + CloudKit requires these, and the CloudKit schema can only grow once 
 - `nil`: the label sits next to the point; dragging the label moves the point (the location and its `lineText` are re-read).
 - set: a callout line runs from the label to the point. Dragging the point moves only the point (the offset is adjusted so the label stays still); dragging the label moves only the label.
 
-Every drag is measured in the page's named coordinate space (`MarkerGeometry.space`), not the dragged view's own, because the label moves during the drag (Decision 79). **Remove Callout Line** sets the offset back to `nil`. The calling view passes no edit handler, so markers are drawn but can't be moved there. `Show.scene(at:)` returns the last act/scene whose `start` is at or before a location; line notes use it to fill in their scene, and the reader header shows it.
+Every drag is measured in the page's named coordinate space (`MarkerGeometry.space`), not the dragged view's own, because the label moves during the drag (Decision 79). **Remove Callout Line** sets the offset back to `nil`. The calling view draws only cue markers (Decision 83) and passes no edit handler, so they can't be moved there. `Show.scene(at:)` returns the last act/scene whose `start` is at or before a location; line notes use it to fill in their scene, and the reader header shows it.
 
 Keyboard shortcuts L and B (Decision 73) are hidden buttons in `ScriptReaderView`. A `PointerTracker` (a plain class, deliberately not observed so hovering doesn't redraw the page) remembers where the pointer is over the page, so the note or dot can be created at the pointer.
 
@@ -86,7 +86,7 @@ On iPad, `AppUI/PageTouches.swift` adds two UIKit gesture recognizers (via `UIGe
 - **The layer:** a clear `PKCanvasView` with `drawingPolicy = .pencilOnly`, drawn on top of the page by `ScriptPageView` when `onHandwriting` is set. Fingers still reach the page's scroll view, because gesture recognizers on ancestor views see every touch. While the layer is up, `InkCanvasView` restricts the scroll view's pan to finger touches and turns off its touch delay, so the Pencil draws instead of scrolling. Both settings are restored when the layer goes away.
 - **When a note is made:** each stroke's end starts a 1.5 s wait. A new stroke cancels the wait. When the wait runs out, the ink is handed over and the layer is cleared. The layer is rebuilt per page (`.id(pageIndex)`), and taking it down hands over any unfinished ink. The handler captures its page index when it's created, so ink always lands on the page it was written on.
 - **Ink format:** ink is scaled to page points before it's handed over, because `PKStrokeRecognizer` expects writing sized as on printed paper.
-- **Making the dot:** `ScriptReaderView.addHandwriting` creates the `BlockingDot` immediately, where the first stroke started (Decision 89), and stores the ink in `inkData` (`PKDrawing` data, external storage). It then reads the text in a background task (`Handwriting.read`) and applies `Show.characterAndNote(from:)`. There is no confirmation step (Decision 81). The editor shows the stored ink beside the editable note.
+- **Making the dot:** `ScriptReaderView.addHandwriting` creates the `BlockingDot` immediately, where the first stroke started (Decision 91), and stores the ink in `inkData` (`PKDrawing` data, external storage). It then reads the text in a background task (`Handwriting.read`) and applies `Show.characterAndNote(from:)`. There is no confirmation step (Decision 81). The editor shows the stored ink beside the editable note.
 
 ## Calling view
 
@@ -97,6 +97,8 @@ Opens full screen on iPad (a large sheet on Mac). Dark mode is forced, page colo
 `ShowStore/BreakTimer.swift` holds the rules and state changes, kept free of UI so they're unit-tested: `BreakPlan` (50/5 or 70/10, warning 5 minutes before; Decision 78), `Report.startRehearsal / toggleExtended / takeBreak / endBreak / endRehearsal`, `timerReading(at:)` (what the clock shows), and `timerAlerts(at:)` (the notifications to schedule). Breaks are appended as text lines to the report's `lateness` section, so they print and edit like typed notes.
 
 `AppUI/BreakAlerts.swift` replaces the pending local notifications after every action; `AlertPresenter` makes them show with sound while the app is open. `AppUI/RehearsalTimerView.swift` redraws once a second from the saved state, so nothing is lost if the view closes or the app quits.
+
+`AppUI/BreakTimerBar.swift` is the minimized timer (Decisions 89–90). `RootView` puts it below the whole binder, which includes the script reader in Write mode. Its height is fixed, so the page doesn't shift under the Pencil when the bar changes color. A sheet covers that bar (and the keyboard can hide it), so every editor sheet adds its own with `.breakTimerBar()`; **new sheets should too**. The bar finds the running timer itself with a `Show` query, so nothing needs to be passed in, and it takes no space when no timer is running. System screens such as the Mail composer and file pickers can't show it.
 
 When iCloud sync arrives, the timer state will sync too, but each device schedules its own alerts only when the timer is used on it.
 

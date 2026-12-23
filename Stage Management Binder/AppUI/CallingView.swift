@@ -19,6 +19,7 @@ struct CallingView: View {
                 ScriptPageView(show: show, page: page, pageIndex: pageIndex, isCalling: true)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            BreakTimerBar(isDimmed: true)
             HStack(spacing: 12) {
                 bigButton("Previous", systemImage: "chevron.left") { pageIndex -= 1 }
                     .disabled(pageIndex == 0).keyboardShortcut(.leftArrow, modifiers: [])
@@ -38,11 +39,8 @@ struct CallingView: View {
         .onDisappear { setScreenStaysAwake(false) }
     }
 
-    private var title: String {
-        let scenes = show.frenchScenes(onPage: pageIndex).map(\.number)
-        let page = PageNumbering.label(pdfIndex: pageIndex, offset: script.pageOffset)
-        return scenes.isEmpty ? page : "\(page) · FS \(scenes.joined(separator: ", "))"
-    }
+    /// Page number only; French scenes aren't shown while calling (Decision 83).
+    private var title: String { PageNumbering.label(pdfIndex: pageIndex, offset: script.pageOffset) }
 
     private func bigButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {

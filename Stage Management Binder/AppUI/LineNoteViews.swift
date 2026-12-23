@@ -75,6 +75,7 @@ struct LineNoteEntry: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
         }
+        .breakTimerBar()
         .frame(minWidth: 420, minHeight: 560)
         // The act/scene comes from where the note is in the script, when its start is marked (Decision 72);
         // otherwise it carries over from the last note.
@@ -256,6 +257,7 @@ private struct LineNoteSendSheet: View {
                 }
             }
         }
+        .breakTimerBar()
         .frame(minWidth: 460, minHeight: 420)
         #if os(iOS)
         .sheet(isPresented: $isComposing, onDismiss: next) {

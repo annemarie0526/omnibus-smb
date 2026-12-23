@@ -12,8 +12,20 @@ struct RootView: View {
     @Query(filter: #Predicate<Show> { $0.deletedAt == nil }, sort: \Show.createdAt, order: .reverse)
     private var shows: [Show]
     @State private var selection: Item?
+    /// The show whose full-screen timer was opened from the bar.
+    @State private var timerShow: Show?
 
     var body: some View {
+        VStack(spacing: 0) {
+            binder
+            BreakTimerBar { timerShow = $0 }
+        }
+        .fullScreen(isPresented: Binding(get: { timerShow != nil }, set: { if !$0 { timerShow = nil } })) {
+            if let timerShow { RehearsalTimerView(show: timerShow) }
+        }
+    }
+
+    private var binder: some View {
         NavigationSplitView {
             List(selection: $selection) {
                 Section("Shows") {
