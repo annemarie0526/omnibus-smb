@@ -31,7 +31,7 @@ All three are folders in one app target for now. If they ever need stricter boun
 | `DepartmentNote` | One report section's typed notes | sectionKey (from `ReportTemplate`), text |
 | `ShowCharacter` | A role in the play (Decision 49) | name, actor (cast `Contact`, optional), colorRaw → `BlockingColor` |
 | `BlockingDot` | A stage-position dot on a script page (F-003) | location (`ScriptLocation`; its lineText is the tied line), noteY (height of the margin note, nil = level with the dot, Decision 85), stageAreaRaw → `StageArea` ("" = none), character (`.nullify`, Decision 60), enters/entersFrom, exits/exitsTo, crosses/crossesTo, postureRaw → `Posture` (Decision 71), note (handwritten or typed text), inkData (original Pencil ink, external storage; Decision 81) |
-| `LineNote` | A line note (F-014, Decision 62) | location, typeRaw → `LineNoteType` (D, A, P, S, R, Rv, L), details, correctLine, date, actorReviewed, sentAt, character, scene (both `.nullify`) |
+| `LineNote` | A line note (F-014, Decision 62) | location, typeRaw → `LineNoteType` (D, A, P, S, R, Rv, L), details, correctLine, highlight (`[HighlightBox]`, 0–1 boxes, Decision 94), date, actorReviewed, sentAt, character, scene (both `.nullify`) |
 
 `Show.unsentLineNoteBatches` groups unsent notes by actor (`LineNoteBatch`); `ReportsEngine/LineNoteEmail.swift` turns a batch into the email (HTML table), and `LineNotePDF.swift` draws the attached PDF as a ruled landscape table with the header repeated per page (Decision 67). `AppUI/ReportSending.swift` holds the shared Mail code: `MailComposer` (iPad) and `MacMail` (Mac, Decision 46).
 | `DailyCall` | One day's call (Decision 38) | date, location, notes, blocks |
@@ -87,6 +87,14 @@ On iPad, `AppUI/PageTouches.swift` adds two UIKit gesture recognizers (via `UIGe
 - **When a note is made:** each stroke's end starts a 1.5 s wait. A new stroke cancels the wait. When the wait runs out, the ink is handed over and the layer is cleared. The layer is rebuilt per page (`.id(pageIndex)`), and taking it down hands over any unfinished ink. The handler captures its page index when it's created, so ink always lands on the page it was written on.
 - **Ink format:** ink is scaled to page points before it's handed over, because `PKStrokeRecognizer` expects writing sized as on printed paper.
 - **Making the dot:** `ScriptReaderView.addHandwriting` creates the `BlockingDot` immediately, where the first stroke started (Decision 91), and stores the ink in `inkData` (`PKDrawing` data, external storage). It then reads the text in a background task (`Handwriting.read`) and applies `Show.characterAndNote(from:)`. There is no confirmation step (Decision 81). The editor shows the stored ink beside the editable note.
+
+## Line Notes mode (Decisions 92–95)
+
+- **Input:** `ScriptPageView.onHighlight` hands over strokes in points on the displayed page. On iPad they come from `HandwritingCanvas` with its highlighter pen; because that layer covers the page, it also catches finger taps. On Mac they come from a drag. A tap is a stroke of one point.
+- **From strokes to words:** `ScriptPassage` reads the page's printed lines (`PageGeometry.lines`), asks `HighlightRegion` which lines and how much of each were covered, and gets those words from PDFKit, grown to whole words. If PDFKit's character positions don't match the page's text, it uses PDFKit's own selection as is.
+- **The character:** `ScriptSpeaker` looks for a name at the start of the line, then upward. A name that isn't in the show's Characters stops the search, so a note is never credited to the wrong actor.
+- `ScriptHighlight.swift` holds the rules as plain text and geometry (no PDFKit), so they can be tested on any machine.
+- Scanned and rotated pages count as having no text: the highlight is still saved, but the words are typed by hand.
 
 ## Calling view
 

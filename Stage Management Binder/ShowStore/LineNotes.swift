@@ -6,14 +6,16 @@ import SwiftData
 
 /// One line note: a character got a line wrong at a spot in the script.
 @Model final class LineNote {
-    /// Where it was tapped in the script; gives the page.
+    /// Where it was tapped or highlighted in the script; gives the page.
     var location = ScriptLocation()
     /// Raw value of `LineNoteType`.
     var typeRaw: String = LineNoteType.dropped.rawValue
     /// The sheet's "Description" column: what the actor said, e.g. "“Reason” instead of “bearing”".
     var details: String = ""
-    /// The sheet's "Correct Line" column. Starts as the script line that was tapped; editable.
+    /// The sheet's "Correct Line" column. Starts as the words highlighted in the script; editable.
     var correctLine: String = ""
+    /// The highlight drawn on the script page, one box per line (Decision 94). Empty for notes made before highlighting.
+    var highlight: [HighlightBox] = []
     var date: Date = Date.now
     /// Ticked once the actor has reviewed the note (Decision 63).
     var actorReviewed: Bool = false
@@ -35,6 +37,15 @@ import SwiftData
         get { LineNoteType(rawValue: typeRaw) ?? .review }
         set { typeRaw = newValue.rawValue }
     }
+}
+
+/// Part of a line note's highlight: a box on the displayed page, as fractions (0–1) of its width and height from
+/// the top left, so it lines up at any zoom.
+nonisolated struct HighlightBox: Codable, Hashable, Sendable {
+    var x = 0.0
+    var y = 0.0
+    var width = 0.0
+    var height = 0.0
 }
 
 /// The owner's 7-code key (Decision 62). Raw values are persisted and printed — never change them.
@@ -97,6 +108,11 @@ extension Show {
         (lineNotes ?? []).sorted { ($0.location, $0.date) < ($1.location, $1.date) }
     }
 
+    /// Highlights to draw on a page: notes not yet emailed, so the script clears once a night's notes go out.
+    func lineNoteHighlights(onPage index: Int) -> [HighlightBox] {
+        (lineNotes ?? []).filter { $0.sentAt == nil && $0.location.pageIndex == index }.flatMap(\.highlight)
+    }
+
     /// Unsent notes grouped by actor (uncast roles grouped by character), in name order.
     /// Notes with no character are left out; they can't be sent to anyone.
     var unsentLineNoteBatches: [LineNoteBatch] {
@@ -115,10 +131,11 @@ extension Show {
 
     @discardableResult
     func addLineNote(at location: ScriptLocation, type: LineNoteType, character: ShowCharacter?, scene: ShowScene?,
-                     details: String, correctLine: String, in context: ModelContext) -> LineNote {
+                     details: String, correctLine: String, highlight: [HighlightBox] = [], in context: ModelContext) -> LineNote {
         let note = LineNote(location: location, type: type)
         note.details = details.trimmingCharacters(in: .whitespacesAndNewlines)
         note.correctLine = correctLine.trimmingCharacters(in: .whitespacesAndNewlines)
+        note.highlight = highlight
         context.insert(note)
         note.show = self
         note.character = character

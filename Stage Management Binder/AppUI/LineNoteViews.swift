@@ -7,31 +7,32 @@ import MessageUI
 // Line notes (M3 step 2). Taken from the script reader (ScriptReaderView, "Line Notes" mode), reviewed here,
 // and emailed to each actor after rehearsal (Decisions 62–65).
 
-/// A spot in the script waiting for a new line note.
+/// A highlighted passage waiting for its line note.
 struct PendingLineNote: Identifiable {
     let id = UUID()
-    let location: ScriptLocation
+    let passage: ScriptPassage
 }
 
-/// Quick entry while watching a run: the act/scene comes from the page (or the last note), the character carries
-/// over from the last note, and tapping a
-/// type saves the note, so a note with no description is one tap.
+/// Quick entry while watching a run (Decision 93). The highlight fills in the character, the correct line, and the
+/// act/scene; that leaves the type and what was actually said or done. With the Pencil, writing in the text box is
+/// turned into text by the system (Scribble).
 struct LineNoteEntry: View {
     let show: Show
-    let location: ScriptLocation
+    let passage: ScriptPassage
     @Binding var character: ShowCharacter?
     @Binding var scene: ShowScene?
+    @State private var type: LineNoteType?
     @State private var details = ""
     @State private var correctLine: String
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
 
-    init(show: Show, location: ScriptLocation, character: Binding<ShowCharacter?>, scene: Binding<ShowScene?>) {
+    init(show: Show, passage: ScriptPassage, character: Binding<ShowCharacter?>, scene: Binding<ShowScene?>) {
         self.show = show
-        self.location = location
+        self.passage = passage
         _character = character
         _scene = scene
-        _correctLine = State(initialValue: location.lineText ?? "")
+        _correctLine = State(initialValue: passage.text)
     }
 
     var body: some View {
@@ -42,49 +43,79 @@ struct LineNoteEntry: View {
                         Text("Choose…").tag(nil as ShowCharacter?)
                         ForEach(show.sortedCharacters) { Text($0.name).tag($0 as ShowCharacter?) }
                     }
+                    TextField("Correct line", text: $correctLine, axis: .vertical)
+                } footer: {
+                    if character == nil { Text(characterHint) }
+                }
+                Section("Issue") {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                        ForEach(LineNoteType.allCases) { option in
+                            Button { type = option } label: {
+                                VStack(spacing: 2) {
+                                    Text(option.rawValue).font(.title2.bold())
+                                    Text(option.name).font(.caption)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 56)
+                                .foregroundStyle(type == option ? Color.white : Color.accentColor)
+                                .background(type == option ? Color.accentColor : Color.accentColor.opacity(0.12), in: .rect(cornerRadius: 10))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(option.name)
+                            .accessibilityAddTraits(type == option ? .isSelected : [])
+                        }
+                    }
+                }
+                Section("What They Said or Did") {
+                    TextField("What they said or did", text: $details, prompt: Text(detailsPrompt), axis: .vertical)
+                        .labelsHidden()
+                        .lineLimit(3...8)
+                }
+                Section {
                     // The shared picker (PaperworkViews.swift). An inline Picker here failed to compile for a
                     // real iPad ("ShowScene must conform to Hashable", a compiler quirk with @Model types).
                     ScenePicker(title: "Act.Scene", scenes: show.sortedScenes, selection: $scene)
                 }
-                Section("Correct Line") { TextField("The line as written", text: $correctLine, axis: .vertical) }
-                Section("Description") { TextField("e.g. “Reason” instead of “bearing” (optional)", text: $details, axis: .vertical) }
-                Section {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-                        ForEach(LineNoteType.allCases) { type in
-                            Button { save(type) } label: {
-                                VStack(spacing: 2) {
-                                    Text(type.rawValue).font(.title2.bold())
-                                    Text(type.name).font(.caption)
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 56)
-                            }
-                            .buttonStyle(.bordered)
-                            .accessibilityLabel(type.name)
-                        }
-                    }
-                    .disabled(character == nil)
-                } header: {
-                    Text("Tap the type to save")
-                } footer: {
-                    if character == nil { Text("Choose the character first.") }
-                }
             }
             .formStyle(.grouped)
-            .navigationTitle("New Line Note · \(PageNumbering.label(pdfIndex: location.pageIndex, offset: show.currentScript?.pageOffset ?? 0))")
+            .navigationTitle("New Line Note · \(PageNumbering.label(pdfIndex: passage.location.pageIndex, offset: show.currentScript?.pageOffset ?? 0))")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save", action: save).disabled(type == nil || character == nil)
+                }
             }
         }
         .breakTimerBar()
-        .frame(minWidth: 420, minHeight: 560)
-        // The act/scene comes from where the note is in the script, when its start is marked (Decision 72);
-        // otherwise it carries over from the last note.
-        .onAppear { if let here = show.scene(at: location) { scene = here } }
+        .frame(minWidth: 420, minHeight: 600)
+        .onAppear(perform: fillIn)
     }
 
-    private func save(_ type: LineNoteType) {
-        show.addLineNote(at: location, type: type, character: character, scene: scene,
-                         details: details, correctLine: correctLine, in: context)
+    /// The act/scene comes from where the note is in the script, when its start is marked (Decision 72). The
+    /// character comes from the script too; if the script doesn't say, it's left for the owner to choose rather than
+    /// guessed, except on a scanned page, where both carry over from the last note.
+    private func fillIn() {
+        if let here = show.scene(at: passage.location) { scene = here }
+        if passage.pageHasText {
+            let characters = show.sortedCharacters
+            character = passage.speaker?.nameIndex.flatMap { characters.indices.contains($0) ? characters[$0] : nil }
+        }
+    }
+
+    private var characterHint: String {
+        guard let speaker = passage.speaker, speaker.nameIndex == nil else { return "Choose the character to save the note." }
+        return "The script says \(speaker.printed), who isn’t in Characters. Choose someone, or add them in Characters first."
+    }
+
+    private var detailsPrompt: String {
+        guard let example = type?.example, !example.isEmpty else { return "Type or write with the Pencil (optional)" }
+        return "e.g. \(example)"
+    }
+
+    private func save() {
+        guard let type else { return }
+        show.addLineNote(at: passage.location, type: type, character: character, scene: scene, details: details,
+                         correctLine: correctLine, highlight: passage.boxes, in: context)
         dismiss()
     }
 }
@@ -114,7 +145,7 @@ struct LineNoteListView: View {
         .overlay {
             if groups.isEmpty {
                 ContentUnavailableView("No Line Notes", systemImage: "text.badge.checkmark",
-                                       description: Text("In Script, choose + ▸ Line Notes, then tap each line an actor got wrong."))
+                                       description: Text("In Script, turn on Line Notes, then highlight what an actor got wrong."))
             }
         }
         .toolbar {

@@ -2,6 +2,15 @@
 
 Newest first. "Owner" means AnneMarie Giannandrea.
 
+## 2026-12-23 — Line notes by highlighting
+
+| # | Decision | By |
+|---|---|---|
+| 92 | Line notes are a mode of their own, with a **Line Notes** button (highlighter) in the script toolbar, separate from blocking: turning it on turns Write off, and the reverse. In it, the Pencil highlights the line, or part of it, that was wrong (on Mac, drag the pointer). The character is read from the script and filled in. This replaces the tap-only entry and the + menu item in 66. | Owner |
+| 93 | After highlighting, the form asks for the **issue** (the 7 types) and **what they said or did**, then **Save**. In 66, tapping the type saved right away, which left no chance to write after choosing it. Only the type and a character are required. | Owner (Claude: Save button) |
+| 94 | Details of 92: a highlight can run over several lines, or be one stroke per line; the form opens 0.7 seconds after the Pencil lifts. It snaps to whole words (a word counts if at least half is covered). A tap, with finger or Pencil, takes the whole line. The highlighted words become the Correct Line, without the character's name. Highlights show on the page only in Line Notes mode, and only until the note is emailed, so the script doesn't fill up (the concern in 66). | Claude |
+| 95 | Finding the character: the nearest name printed at the start of a line, at or above the highlight, going back up to two pages. Case and accents are ignored; shortened names ("HARP.", "JACQUES" for Master Jacques) work if they fit only one character. If the script names someone who isn't in Characters, the form says so and leaves the character blank instead of guessing, since the note is emailed to an actor. Scanned scripts have no text to read, so the character carries over from the last note and the correct line is typed. | Claude |
+
 ## 2026-12-23 — Blocking in the margin
 
 | # | Decision | By |

@@ -1024,6 +1024,17 @@ func makePDF(lines: [String], password: String? = nil) throws -> Data {
         #expect(note.correctLine == "Leoníd Andréich isn’t here yet.")
     }
 
+    @Test func highlightsShowUntilTheNoteIsEmailed() throws {
+        let box = HighlightBox(x: 0.2, y: 0.3, width: 0.4, height: 0.02)
+        let note = show.addLineNote(at: ScriptLocation(pageIndex: 4, y: 0.3), type: .replaced, character: character("Firs"), scene: nil,
+                                    details: "", correctLine: "", highlight: [box], in: context)
+        try context.save()
+        #expect(try ModelContext(container).fetch(FetchDescriptor<LineNote>()).first?.highlight == [box])
+        #expect(show.lineNoteHighlights(onPage: 4) == [box] && show.lineNoteHighlights(onPage: 5).isEmpty)
+        note.sentAt = .now
+        #expect(show.lineNoteHighlights(onPage: 4).isEmpty)
+    }
+
     @Test func batchesHoldOnlyUnsentNotesPerActorInScriptOrder() {
         let firs = character("Firs", actor: "Tom Actor", email: "tom@example.com")
         let late = note(firs, page: 10, y: 0.8, .replaced, "were for would")
@@ -1273,5 +1284,133 @@ func makePDF(lines: [String], password: String? = nil) throws -> Data {
         #expect(fetched.timerPhase == .working)
         #expect(fetched.timerExtended)
         #expect(fetched.timerWorkStart == (try time(14, 0)))
+    }
+}
+
+/// Highlighting a line for a line note (Decisions 92–94): who is speaking, and which words were covered.
+@Suite struct ScriptHighlightTests {
+    let names = ["Harpagon", "Valère", "Élise", "Master Jacques", "La Flèche", "Firs"]
+
+    func heading(_ line: String) -> ScriptSpeaker.Heading? {
+        ScriptSpeaker.heading(of: line, names: names, showName: "The Miser")
+    }
+
+    @Test(arguments: [
+        ("VALERE Elise, my darling.", 1, "Elise, my darling."),
+        ("HARPAGON. Thief!", 0, "Thief!"),
+        ("HARPAGON (aside) Thief!", 0, "(aside) Thief!"),
+        ("LA FLECHE: What have I done?", 4, "What have I done?"),
+        ("Firs. Isn't here yet.", 5, "Isn't here yet."),
+        ("Harpagon: Thief!", 0, "Thief!"),
+        ("HARP. Thief!", 0, "Thief!"),
+        ("JACQUES I am the cook.", 3, "I am the cook."),
+        ("ELISE", 2, ""),
+    ])
+    func readsTheSpeaker(line: String, index: Int, rest: String) {
+        #expect(heading(line)?.nameIndex == index)
+        #expect(heading(line)?.rest == rest)
+    }
+
+    @Test(arguments: ["Elise, my darling.", "Harpagon is a miser.", "HARPAGON! Come back!", "HARPAGON'S money box", "Firs.",
+                      "and then I sighed.", "ACT ONE", "THE MISER 23", "23 THE MISER", "NO! Thief!", "I DO love you.", "I’LL go.", ""])
+    func dialogueAndHeadersAreNotSpeakers(line: String) {
+        #expect(heading(line) == nil)
+    }
+
+    @Test func someoneMissingFromCharactersIsNamedNotGuessed() {
+        #expect(heading("BRINDAVOINE I am here.") == .init(nameIndex: nil, printed: "BRINDAVOINE", rest: "I am here."))
+        let found = ScriptSpeaker.find(in: ["HARPAGON Thief!", "BRINDAVOINE I am here,", "sir, as you asked."],
+                                       names: names, showName: "The Miser")
+        #expect(found?.printed == "BRINDAVOINE" && found?.nameIndex == nil)
+    }
+
+    @Test func aContinuedSpeechBelongsToTheNearestNameAbove() {
+        let found = ScriptSpeaker.find(in: ["ELISE I sigh.", "VALERE My darling,", "do not sigh", "for me."], names: names, showName: "")
+        #expect(found?.nameIndex == 1)
+    }
+
+    /// Three lines 14 pt apart, from x = 72 to 400.
+    let lines = (0..<3).map { CGRect(x: 72, y: 100 + 14 * CGFloat($0), width: 328, height: 12) }
+
+    func spans(_ strokes: [[CGPoint]]) -> [HighlightRegion.Span] { HighlightRegion.spans(strokes: strokes, lines: lines) }
+
+    @Test func aWobblyStrokeStaysOnOneLine() {
+        #expect(spans([[CGPoint(x: 100, y: 117), CGPoint(x: 150, y: 123), CGPoint(x: 200, y: 119)]]) == [.init(line: 1, minX: 100, maxX: 200)])
+        // Right to left works too.
+        #expect(spans([[CGPoint(x: 200, y: 120), CGPoint(x: 100, y: 121)]]) == [.init(line: 1, minX: 100, maxX: 200)])
+    }
+
+    @Test func aTapTakesTheWholeLineAndAFarTapNothing() {
+        #expect(spans([[CGPoint(x: 100, y: 106)]]).map(\.isWholeLine) == [true])
+        #expect(spans([[CGPoint(x: 100, y: 300)]]).isEmpty)
+    }
+
+    @Test func oneStrokePerLineOrOneDragAcrossLines() {
+        #expect(spans([[CGPoint(x: 300, y: 106), CGPoint(x: 400, y: 106)], [CGPoint(x: 72, y: 120), CGPoint(x: 150, y: 120)]])
+                == [.init(line: 0, minX: 300, maxX: 400), .init(line: 1, minX: 72, maxX: 150)])
+        #expect(spans([[CGPoint(x: 300, y: 106), CGPoint(x: 150, y: 134)]])
+                == [.init(line: 0, minX: 300, maxX: 400), .init(line: 1, minX: 72, maxX: 400), .init(line: 2, minX: 72, maxX: 150)])
+    }
+
+    @Test func aLoopTakesOnlyTheLineInsideIt() {
+        let loop = [CGPoint(x: 100, y: 120), CGPoint(x: 150, y: 111), CGPoint(x: 200, y: 120), CGPoint(x: 150, y: 130), CGPoint(x: 101, y: 121)]
+        #expect(spans([loop]) == [.init(line: 1, minX: 100, maxX: 200)])
+    }
+
+    @Test(arguments: [(6, 7, "darling"), (0, 13, "my darling"), (0, 14, "my darling Elise"), (4, 9, "darling"), (5, 2, "darling"), (9, 1, "darling"), (2, 1, nil)])
+    func highlightsSnapToWholeWords(location: Int, length: Int, expected: String?) {
+        let text = "my darling Elise"
+        let range = HighlightRegion.wholeWords(in: text, picked: NSRange(location: location, length: length))
+        #expect(range.map { (text as NSString).substring(with: $0) } == expected)
+    }
+}
+
+@MainActor @Suite struct ScriptPassageTests {
+    let names = ["Elise", "Valère"]
+    let document: PDFDocument
+
+    init() throws {
+        document = try #require(PDFDocument(data: makePDF(lines: ["VALERE Elise, my darling.", "ELISE I sigh because", "I am afraid of my father."])))
+    }
+
+    /// A straight stroke through some words, in points from the top left of the page.
+    func stroke(over words: String) throws -> [CGPoint] {
+        let page = try #require(document.page(at: 0))
+        let range = ((page.string ?? "") as NSString).range(of: words)
+        let box = try #require(page.selection(for: range)).bounds(for: page)
+        return [CGPoint(x: box.minX, y: 792 - box.midY), CGPoint(x: box.maxX, y: 792 - box.midY)]
+    }
+
+    func passage(_ strokes: [[CGPoint]]) -> ScriptPassage {
+        ScriptPassage(strokes: strokes, in: document, pageIndex: 0, characterNames: names, showName: "The Miser")
+    }
+
+    @Test func partOfALineGivesItsWordsAndSpeaker() throws {
+        let passage = passage([try stroke(over: "my darling.")])
+        #expect(passage.text == "my darling.")
+        #expect(passage.speaker?.nameIndex == 1)
+        #expect(passage.location.lineText == "VALERE Elise, my darling.")
+        #expect(passage.boxes.count == 1 && passage.pageHasText)
+    }
+
+    @Test func aTapGivesTheWholeLineWithoutTheName() throws {
+        #expect(passage([[try stroke(over: "darling")[0]]]).text == "Elise, my darling.")
+    }
+
+    @Test func aHighlightAcrossLinesJoinsThem() throws {
+        let passage = passage([try stroke(over: "sigh because"), try stroke(over: "I am afraid")])
+        #expect(passage.text == "sigh because I am afraid")
+        #expect(passage.speaker?.nameIndex == 0 && passage.boxes.count == 2)
+    }
+
+    @Test func aContinuationLineFindsTheSpeakerAbove() throws {
+        #expect(passage([try stroke(over: "my father.")]).speaker?.nameIndex == 0)
+    }
+
+    @Test func blankPagesKeepTheMarksOnly() throws {
+        let blank = try #require(PDFDocument(data: makePDF(lines: [])))
+        let passage = ScriptPassage(strokes: [[CGPoint(x: 100, y: 200), CGPoint(x: 300, y: 200)]], in: blank, pageIndex: 0,
+                                    characterNames: names, showName: "")
+        #expect(!passage.pageHasText && passage.text.isEmpty && passage.speaker == nil && passage.boxes.count == 1)
     }
 }
