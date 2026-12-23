@@ -38,7 +38,7 @@ struct CallingView: View {
         .onDisappear { setScreenStaysAwake(false) }
     }
 
-    /// Page number only; French scenes aren't shown while calling (Decision 81).
+    /// Page number only; French scenes aren't shown while calling (Decision 83).
     private var title: String { PageNumbering.label(pdfIndex: pageIndex, offset: script.pageOffset) }
 
     private func bigButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {

@@ -25,6 +25,13 @@ import SwiftData
     /// Raw value of `Posture`; "" for none.
     var postureRaw: String = ""
 
+    // Handwritten (or typed) blocking (F-002, Decision 81).
+    /// Free text: what was written with the Pencil and read into text, or typed. Shown last on the label.
+    var note: String = ""
+    /// The original Pencil ink (`PKDrawing` data, in page points), kept so a misread can be checked against
+    /// what was actually written. `nil` for dots that weren't handwritten.
+    @Attribute(.externalStorage) var inkData: Data?
+
     init(location: ScriptLocation, stageArea: StageArea? = nil) {
         self.location = location
         self.stageAreaRaw = stageArea?.rawValue ?? ""
@@ -55,12 +62,21 @@ import SwiftData
         if crosses { parts.append(with(short ? "X" : "Crosses", "to", crossesTo)) }
         if let posture { parts.append(short ? posture.shorthand : posture.name) }
         if exits { parts.append(with(short ? "EXIT" : "Exits", "to", exitsTo)) }
+        let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !note.isEmpty {
+            parts.append(note)
+        } else if parts.isEmpty && inkData != nil {
+            parts.append("Handwritten note") // still being read, or nothing could be read
+        }
         return parts
     }
 
-    /// "Harpagon · ENT SL door · X DSL · SIT", as drawn beside the dot (Decision 71).
+    /// "Harpagon · ENT SL door · X DSL · SIT", as drawn beside the dot (Decision 71). A note with no character
+    /// shows just its text (Decision 81).
     var pageLabel: String {
-        ([character?.name ?? "No character"] + details(short: true)).joined(separator: " · ")
+        let details = details(short: true)
+        if character == nil && !details.isEmpty { return details.joined(separator: " · ") }
+        return ([character?.name ?? "No character"] + details).joined(separator: " · ")
     }
 }
 
@@ -149,6 +165,41 @@ extension Show {
     func blockingDots(onPage index: Int) -> [BlockingDot] {
         sortedBlockingDots.filter { $0.location.pageIndex == index }
     }
+
+    /// Splits handwritten blocking into a character and the rest (Decision 81): "HARP X DSL" → Harpagon, "X DSL".
+    /// The note starts with a character if it begins with a character's full name, or its first word is the start
+    /// of exactly one character's name (at least 3 letters, so "X" or "DS" never match). Blocking shorthand
+    /// words are never read as names. Case and accents are ignored ("VALERE" is Valère). Otherwise there's no character and the text is unchanged.
+    func characterAndNote(from text: String) -> (character: ShowCharacter?, note: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let characters = (characters ?? []).filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
+        func rest(after count: Int) -> String {
+            String(text.dropFirst(count)).trimmingCharacters(in: CharacterSet.whitespaces.union(.punctuationCharacters))
+        }
+        // A full name ("La Fleche X DSL"), longest first so "Mariane" wins over "Mari".
+        for character in characters.sorted(by: { $0.name.count > $1.name.count }) {
+            let name = character.name.trimmingCharacters(in: .whitespaces)
+            guard text.count >= name.count,
+                  text.prefix(name.count).compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+            else { continue }
+            let next = text.dropFirst(name.count).first
+            if next == nil || next!.isWhitespace || next!.isPunctuation { return (character, rest(after: name.count)) }
+        }
+        // The first word as an abbreviation ("HARP").
+        let firstWord = String(text.prefix { !$0.isWhitespace })
+        let word = firstWord.trimmingCharacters(in: .punctuationCharacters)
+        guard word.count >= 3, !Self.blockingShorthand.contains(word.uppercased()) else { return (nil, text) }
+        let matches = characters.filter {
+            $0.name.range(of: word, options: [.caseInsensitive, .diacriticInsensitive, .anchored]) != nil
+        }
+        guard matches.count == 1 else { return (nil, text) }
+        return (matches[0], rest(after: firstWord.count))
+    }
+
+    /// Words that start blocking notes and must never be taken for a character's name.
+    static let blockingShorthand = Set<String>(["ENT", "ENTER", "ENTERS", "EXIT", "EXITS", "CROSS", "CROSSES",
+                                                 "SIT", "SITS", "STAND", "STANDS", "KNEEL", "KNEELS", "TURN", "TURNS",
+                                                 "ALL", "EVERYONE"]).union(StageArea.allCases.map(\.rawValue))
 
     /// Adds a dot at a location. The caller opens the editor to choose the character.
     func addBlockingDot(at location: ScriptLocation, in context: ModelContext) -> BlockingDot {

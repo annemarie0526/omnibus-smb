@@ -6,7 +6,14 @@ Newest first. "Owner" means AnneMarie Giannandrea.
 
 | # | Decision | By |
 |---|---|---|
-| 81 | French scene and act/scene tags are hidden in the calling view, so the page shows only cues. The French scene number is also gone from the calling view's title, which now shows just the page number. The script reader is unchanged. | Owner (Claude: title) |
+| 83 | French scene and act/scene tags are hidden in the calling view, so the page shows only cues. The French scene number is also gone from the calling view's title, which now shows just the page number. The script reader is unchanged. | Owner (Claude: title) |
+
+## 2026-12-16 — Apple Pencil handwriting (M3 step 3)
+
+| # | Decision | By |
+|---|---|---|
+| 81 | **Handwriting becomes blocking notes with no confirmation step. This replaces the brief's confirmation step (F-002) and the "confirmation overlay" in the two-step-commit invariant.** The purpose is writing blocking fast. On iPad, a **Write** toggle in the script toolbar turns writing on. While it's on, the Pencil writes on the page and fingers still scroll, zoom, and swipe. When it's off, the Pencil works as before (long press, drag). About 1.5 seconds after the Pencil lifts, what was written becomes a blocking dot just left of the writing, tied to that line. It is read into text on the device, and the text becomes the dot's note. The original ink is always kept with the dot and shown in its editor, so a misread can be compared and fixed by typing. A dot needs a character unless it has a note. | Owner |
+| 82 | Character from handwriting: the note links a character, takes that character's color, and drops the name from the text when it starts with either (a) the character's full name, or (b) a first word of 3+ letters that starts exactly one character's name ("HARP X DSL" → Harpagon, "X DSL"). Case and accents are ignored. Blocking shorthand (ENT, EXIT, X, SIT, stage areas…) is never taken for a name. Otherwise the note has no character (a gray dot) and one can be chosen later by tapping it. | Owner (Claude: matching rules) |
 
 ## 2026-12-16 — Rehearsal break timer moved up from M4
 

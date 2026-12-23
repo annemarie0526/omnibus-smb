@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import PDFKit
+import PencilKit
 
 /// Reads the script one page at a time and places cues and French scene starts by tapping,
 /// either after choosing from the + menu or from the page's right-click (long press) menu.
@@ -49,6 +50,8 @@ struct ScriptReaderView: View {
     @State private var actSceneSpot: ScriptLocation?
     /// Pointer position over the page, so L and B can add a note right where the pointer is.
     @State private var pointer = PointerTracker()
+    /// Write mode (iPad): the Pencil writes blocking notes on the page (Decision 81). Always off on Mac.
+    @State private var isWriting = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -66,7 +69,10 @@ struct ScriptReaderView: View {
                                        onEditDot: mode == .reading ? { editingDot = Editing(record: $0, isNew: false) } : nil,
                                        onMoveDot: { $0.location = $1 },
                                        onEditCue: mode == .reading ? { editingCue = $0 } : nil,
-                                       pointer: pointer)
+                                       pointer: pointer,
+                                       // The page is captured now, so ink finished after a page turn lands on the
+                                       // page it was written on.
+                                       onHandwriting: isWriting ? { [pageIndex] in addHandwriting($0, page: page, pageIndex: pageIndex) } : nil)
                             .frame(width: geo.size.width * clampZoom(zoom * pinch * touchPinch))
                     }
                     #if os(iOS)
@@ -109,6 +115,12 @@ struct ScriptReaderView: View {
                     Button("Blocking Dot (B)") { mode = .blockingDot }
                     Button("Line Notes (L)") { mode = .lineNotes }
                 }
+                #if os(iOS)
+                Toggle("Write", systemImage: "pencil.tip", isOn: Binding(get: { isWriting }, set: { on in
+                    isWriting = on
+                    if on { mode = .reading }
+                }))
+                #endif
                 Button("Call Show", systemImage: "play.circle") { isCalling = true }
             }
         }
@@ -147,7 +159,10 @@ struct ScriptReaderView: View {
             let actScenes = show.actScenes(onPage: pageIndex).map(\.number)
             if !actScenes.isEmpty { Text("Sc. \(actScenes.joined(separator: ", "))").foregroundStyle(.secondary) }
             Spacer()
-            if let instruction = mode.instruction {
+            if isWriting {
+                Text("Writing: write blocking with the Pencil (e.g. HARP X DSL), then pause.").bold()
+                Button("Done") { isWriting = false }
+            } else if let instruction = mode.instruction {
                 Text(instruction).bold()
                 Button(mode == .lineNotes ? "Done" : "Cancel") { mode = .reading }
             }
@@ -193,6 +208,26 @@ struct ScriptReaderView: View {
 
     private func addDot(at location: ScriptLocation) {
         editingDot = Editing(record: show.addBlockingDot(at: location, in: context), isNew: true)
+    }
+
+    /// Turns handwriting into a blocking note right away, with no confirmation (Decision 81). The dot goes just left
+    /// of where the writing started, tied to that line; the ink is kept. The text is read in the background: a first
+    /// word naming a character ("HARP X DSL") links that character and is dropped from the note.
+    private func addHandwriting(_ ink: HandwrittenInk, page: PDFPage, pageIndex: Int) {
+        let width = PageGeometry.displaySize(of: page).width
+        let spot = CGPoint(x: max(ink.bounds.minX - 14 / width, 0), y: min(max(ink.bounds.midY, 0), 1))
+        let dot = show.addBlockingDot(at: PageGeometry.location(normalized: spot, on: page, pageIndex: pageIndex), in: context)
+        dot.inkData = ink.drawing.dataRepresentation()
+        #if os(iOS)
+        Task {
+            let text = await Handwriting.read(ink.drawing)
+            guard dot.modelContext != nil else { return } // deleted while being read
+            let (character, note) = show.characterAndNote(from: text)
+            character?.ensureBlockingColor()
+            dot.character = character
+            dot.note = note
+        }
+        #endif
     }
 
     private func addScene() {

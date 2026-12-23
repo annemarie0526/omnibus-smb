@@ -27,6 +27,8 @@ struct ScriptPageView: View {
     /// Receives the pointer position (0–1) while it's over the page, for the L and B shortcuts. Not observed, so
     /// moving the pointer doesn't redraw anything.
     var pointer: PointerTracker?
+    /// Write mode (iPad, Decision 81): the Pencil writes on the page and each pause hands over the ink; `nil` = off.
+    var onHandwriting: ((HandwrittenInk) -> Void)?
 
     @State private var image: PlatformImage?
     /// The dot being dragged and how far it has moved, so it follows the finger before it's saved.
@@ -115,6 +117,14 @@ struct ScriptPageView: View {
                                 })
                     }
                 }
+                #if os(iOS)
+                if let onHandwriting {
+                    // On top of everything, so the Pencil writes instead of dragging; a new canvas per page, so
+                    // turning the page finishes what was written on the old one.
+                    HandwritingCanvas(pageSize: size, onInk: onHandwriting)
+                        .id(pageIndex)
+                }
+                #endif
             }
             // Drags are measured against the page, which stays still, not against the marker being moved.
             .coordinateSpace(.named(MarkerGeometry.space))
@@ -231,7 +241,7 @@ struct ScriptPageView: View {
                                      setPoint: { cue.go = $0 }, setLabel: { cue.goLabel = $0 }))
             }
         }
-        // Only cues matter while calling (Decision 81).
+        // Only cues matter while calling (Decision 83).
         if isCalling { return result }
         for scene in show.frenchScenes ?? [] where scene.start.pageIndex == pageIndex {
             result.append(Marker(id: "\(scene.persistentModelID)", text: "FS \(scene.number)", location: scene.start, label: scene.startLabel,
