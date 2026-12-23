@@ -29,6 +29,11 @@ struct ScriptPageView: View {
     var pointer: PointerTracker?
     /// Write mode (iPad, Decision 81): the Pencil writes on the page and each pause hands over the ink; `nil` = off.
     var onHandwriting: ((HandwrittenInk) -> Void)?
+    /// Line Notes mode (Decision 92): hands over the strokes of a highlight, in points on the displayed page; a tap
+    /// is a stroke of one point. The Pencil highlights on iPad, dragging the pointer does on Mac. `nil` = off.
+    var onHighlight: (([[CGPoint]]) -> Void)?
+    /// Line-note highlights to draw.
+    var highlights: [HighlightBox] = []
 
     @State private var image: PlatformImage?
     /// The blocking dot or margin note being dragged, so it follows the finger before it's saved.
@@ -39,6 +44,8 @@ struct ScriptPageView: View {
     @State private var margin = PageGeometry.defaultLeftMargin
     /// The marker part being dragged and how far, so it follows the finger before it's saved.
     @State private var markerDrag: (id: String, part: MarkerPart, translation: CGSize)?
+    /// The highlight being dragged on Mac, in on-screen points.
+    @State private var highlightDrag: [CGPoint] = []
     /// Last pointer or touch position on the page, so the context menu knows where it was opened.
     @State private var menuPoint = CGPoint.zero
 
@@ -58,7 +65,42 @@ struct ScriptPageView: View {
                     PageGeometry.location(normalized: CGPoint(x: point.x / geo.size.width, y: point.y / geo.size.height),
                                           on: page, pageIndex: pageIndex)
                 }
-                if let onTap {
+                ForEach(Array(highlights.enumerated()), id: \.offset) { _, box in
+                    Rectangle().fill(.yellow.opacity(0.35))
+                        .frame(width: box.width * geo.size.width, height: box.height * geo.size.height)
+                        .position(x: (box.x + box.width / 2) * geo.size.width, y: (box.y + box.height / 2) * geo.size.height)
+                        .allowsHitTesting(false)
+                }
+                #if os(macOS)
+                if onHighlight != nil {
+                    Path { $0.addLines(highlightDrag) }
+                        .stroke(.yellow.opacity(0.5), style: StrokeStyle(lineWidth: 14, lineCap: .round, lineJoin: .round))
+                        .allowsHitTesting(false)
+                }
+                #endif
+                if let onHighlight {
+                    let pagePoint = { (point: CGPoint) in
+                        CGPoint(x: point.x * size.width / geo.size.width, y: point.y * size.height / geo.size.height)
+                    }
+                    Color.clear.contentShape(Rectangle())
+                        .onTapGesture { onHighlight([[pagePoint($0)]]) }
+                        .onContinuousHover {
+                            if case .active(let point) = $0 {
+                                pointer?.point = CGPoint(x: point.x / geo.size.width, y: point.y / geo.size.height)
+                            } else {
+                                pointer?.point = nil
+                            }
+                        }
+                        #if os(macOS)
+                        .gesture(DragGesture(minimumDistance: 3)
+                            .onChanged { highlightDrag.append(contentsOf: highlightDrag.isEmpty ? [$0.startLocation, $0.location] : [$0.location]) }
+                            .onEnded { _ in
+                                let stroke = highlightDrag.map(pagePoint)
+                                highlightDrag = []
+                                onHighlight([stroke])
+                            })
+                        #endif
+                } else if let onTap {
                     Color.clear.contentShape(Rectangle()).onTapGesture { onTap(location($0)) }
                         .onContinuousHover {
                             if case .active(let point) = $0 {
@@ -109,6 +151,11 @@ struct ScriptPageView: View {
                     // turning the page finishes what was written on the old one.
                     HandwritingCanvas(pageSize: size, onInk: onHandwriting)
                         .id(pageIndex)
+                } else if let onHighlight {
+                    HandwritingCanvas(pageSize: size, pen: .highlighter, onFingerTap: { onHighlight([[$0]]) }) {
+                        onHighlight($0.strokes)
+                    }
+                    .id(pageIndex)
                 }
                 #endif
             }

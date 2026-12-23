@@ -9,7 +9,7 @@ struct ScriptReaderView: View {
     /// What a tap on the page does.
     enum Mode: Equatable {
         case reading, standby, go(standby: ScriptLocation), sceneStart, blockingDot, actSceneStart
-        /// Stays on until Done, so a run's notes can be taken one tap after another.
+        /// Stays on until Done, so a run's notes can be taken one after another (Decision 92).
         case lineNotes
 
         var instruction: String? {
@@ -19,7 +19,7 @@ struct ScriptReaderView: View {
             case .go: "Now tap where the GO is called. You can change pages first."
             case .sceneStart: "Tap where the French scene starts."
             case .blockingDot: "Tap the spot in the script where the blocking happens."
-            case .lineNotes: "Line notes: tap each line that was missed."
+            case .lineNotes: "Line notes: highlight what went wrong, or tap for the whole line."
             case .actSceneStart: "Tap where the act/scene starts."
             }
         }
@@ -64,7 +64,7 @@ struct ScriptReaderView: View {
                                        onAddCue: { mode = .go(standby: $0) },
                                        onAddScene: { sceneStart = $0 },
                                        onAddDot: { addDot(at: $0) },
-                                       onAddLineNote: { pendingNote = PendingLineNote(location: $0) },
+                                       onAddLineNote: { takeLineNote(at: $0, in: document) },
                                        onAddActScene: { actSceneSpot = $0 },
                                        onEditDot: mode == .reading ? { editingDot = Editing(record: $0, isNew: false) } : nil,
                                        onMoveDot: { $0.moveDot(to: $1) },
@@ -72,7 +72,9 @@ struct ScriptReaderView: View {
                                        pointer: pointer,
                                        // The page is captured now, so ink finished after a page turn lands on the
                                        // page it was written on.
-                                       onHandwriting: isWriting ? { [pageIndex] in addHandwriting($0, page: page, pageIndex: pageIndex) } : nil)
+                                       onHandwriting: isWriting ? { [pageIndex] in addHandwriting($0, page: page, pageIndex: pageIndex) } : nil,
+                                       onHighlight: highlightHandler(document, pageIndex: pageIndex),
+                                       highlights: highlights)
                             .frame(width: geo.size.width * clampZoom(zoom * pinch * touchPinch))
                     }
                     #if os(iOS)
@@ -113,8 +115,12 @@ struct ScriptReaderView: View {
                     Button("French Scene Start") { mode = .sceneStart }
                     Button("Act/Scene Start") { mode = .actSceneStart }
                     Button("Blocking Dot (B)") { mode = .blockingDot }
-                    Button("Line Notes (L)") { mode = .lineNotes }
                 }
+                // A mode of its own (Decision 92), so it's one tap to start and to stop.
+                Toggle("Line Notes", systemImage: "highlighter", isOn: Binding(get: { mode == .lineNotes }, set: { on in
+                    mode = on ? .lineNotes : .reading
+                    if on { isWriting = false }
+                }))
                 #if os(iOS)
                 Toggle("Write", systemImage: "pencil.tip", isOn: Binding(get: { isWriting }, set: { on in
                     isWriting = on
@@ -139,7 +145,7 @@ struct ScriptReaderView: View {
         }
         .sheet(item: $editingDot) { BlockingDotEditor(dot: $0.record, isNew: $0.isNew) }
         .sheet(item: $pendingNote) {
-            LineNoteEntry(show: show, location: $0.location, character: $noteCharacter, scene: $noteScene)
+            LineNoteEntry(show: show, passage: $0.passage, character: $noteCharacter, scene: $noteScene)
         }
         .alert("French Scene Number", isPresented: Binding(get: { sceneStart != nil }, set: { if !$0 { sceneStart = nil } })) {
             TextField("Number", text: $sceneNumber)
@@ -188,8 +194,7 @@ struct ScriptReaderView: View {
         case .blockingDot:
             addDot(at: location)
             mode = .reading
-        case .lineNotes:
-            pendingNote = PendingLineNote(location: location)
+        case .lineNotes: break // the page hands over highlights instead of taps
         case .actSceneStart:
             actSceneSpot = location
             mode = .reading
@@ -198,12 +203,44 @@ struct ScriptReaderView: View {
 
     /// L or B: with the pointer over the page, add the note right there; otherwise switch to tap-to-place.
     private func shortcut(_ kind: Mode) {
-        guard let point = pointer.point, let page = document?.page(at: pageIndex) else {
+        guard let point = pointer.point, let document, let page = document.page(at: pageIndex) else {
             mode = kind
+            isWriting = false
             return
         }
         let location = PageGeometry.location(normalized: point, on: page, pageIndex: pageIndex)
-        if kind == .lineNotes { pendingNote = PendingLineNote(location: location) } else { addDot(at: location) }
+        if kind == .lineNotes { takeLineNote(at: location, in: document) } else { addDot(at: location) }
+    }
+
+    /// In Line Notes mode: the notes not yet emailed, plus the one being written.
+    private var highlights: [HighlightBox] {
+        guard mode == .lineNotes else { return [] }
+        let pending = pendingNote.map(\.passage).flatMap { $0.location.pageIndex == pageIndex ? $0.boxes : nil } ?? []
+        return show.lineNoteHighlights(onPage: pageIndex) + pending
+    }
+
+    /// What to do with a highlight on this page; `nil` outside Line Notes mode.
+    private func highlightHandler(_ document: PDFDocument, pageIndex: Int) -> (([[CGPoint]]) -> Void)? {
+        guard mode == .lineNotes else { return nil }
+        return { strokes in
+            // In a task, because an unfinished highlight is handed over in the middle of a page turn, when the
+            // view's state can't be changed.
+            Task { takeLineNote(strokes, in: document, pageIndex: pageIndex) }
+        }
+    }
+
+    /// Opens a line note for the whole line at a point.
+    private func takeLineNote(at location: ScriptLocation, in document: PDFDocument) {
+        guard let page = document.page(at: location.pageIndex) else { return }
+        let size = PageGeometry.displaySize(of: page)
+        takeLineNote([[CGPoint(x: location.x * size.width, y: location.y * size.height)]], in: document, pageIndex: location.pageIndex)
+    }
+
+    /// Opens a line note for highlighted words, with the character read from the script.
+    private func takeLineNote(_ strokes: [[CGPoint]], in document: PDFDocument, pageIndex: Int) {
+        guard pendingNote == nil else { return } // never replace a note that's being written
+        pendingNote = PendingLineNote(passage: ScriptPassage(strokes: strokes, in: document, pageIndex: pageIndex,
+                                                             characterNames: show.sortedCharacters.map(\.name), showName: show.name))
     }
 
     private func addDot(at location: ScriptLocation) {
