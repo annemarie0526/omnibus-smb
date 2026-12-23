@@ -268,6 +268,7 @@ private struct ActSceneStartPicker: View {
             .navigationTitle("Which Act/Scene Starts Here?")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
+        .breakTimerBar()
         .frame(minWidth: 380, minHeight: 420)
     }
 }
