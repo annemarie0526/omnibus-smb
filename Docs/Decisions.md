@@ -9,6 +9,12 @@ Newest first. "Owner" means AnneMarie Giannandrea.
 | 89 | While a rehearsal is being timed, the timer is minimized to a bar at the bottom of the screen instead of disappearing. The bar shows on every screen, inside the editor sheets (above the on-screen keyboard), and dimmed in the calling view. Tapping it in the main window opens the full timer; in sheets and the calling view it only displays, so it can't be tapped by accident while typing or calling. In Write mode (Decision 81) the bar sits below the script page, outside the area the Pencil writes on. | Owner (Claude: details) |
 | 90 | The bar turns orange at the 5-minute warning and red when a break is due or over, with larger text, and stays that way until the timer is updated. The bar itself never changes height, so the script page doesn't move under the Pencil. The system notifications of Decision 76 are kept, but a banner lasts only a few seconds and can be hidden by a Focus or by Settings, so the app no longer relies on it alone. If notifications are turned off for the app, the bar says "Alerts off". | Claude (owner's report of a missed end-of-break alert) |
 
+## 2026-12-23 — Calling view
+
+| # | Decision | By |
+|---|---|---|
+| 83 | French scene and act/scene tags are hidden in the calling view, so the page shows only cues. The French scene number is also gone from the calling view's title, which now shows just the page number. The script reader is unchanged. | Owner (Claude: title) |
+
 ## 2026-12-16 — Apple Pencil handwriting (M3 step 3)
 
 | # | Decision | By |
