@@ -30,7 +30,7 @@ All three are folders in one app target for now. If they ever need stricter boun
 | `Report` timer fields | The running break timer (Decision 77), saved on the rehearsal report | timerPhaseRaw → `TimerPhase` ("" = not running), timerRehearsalStart, timerWorkStart, timerBreakStart, timerExtended |
 | `DepartmentNote` | One report section's typed notes | sectionKey (from `ReportTemplate`), text |
 | `ShowCharacter` | A role in the play (Decision 49) | name, actor (cast `Contact`, optional), colorRaw → `BlockingColor` |
-| `BlockingDot` | A stage-position dot on a script page (F-003) | location (`ScriptLocation`; its lineText is the tied line), noteY (height of the margin note, nil = level with the dot, Decision 85), stageAreaRaw → `StageArea` ("" = none), character (`.nullify`, Decision 60), enters/entersFrom, exits/exitsTo, crosses/crossesTo, postureRaw → `Posture` (Decision 71) |
+| `BlockingDot` | A stage-position dot on a script page (F-003) | location (`ScriptLocation`; its lineText is the tied line), noteY (height of the margin note, nil = level with the dot, Decision 85), stageAreaRaw → `StageArea` ("" = none), character (`.nullify`, Decision 60), enters/entersFrom, exits/exitsTo, crosses/crossesTo, postureRaw → `Posture` (Decision 71), note (handwritten or typed text), inkData (original Pencil ink, external storage; Decision 81) |
 | `LineNote` | A line note (F-014, Decision 62) | location, typeRaw → `LineNoteType` (D, A, P, S, R, Rv, L), details, correctLine, date, actorReviewed, sentAt, character, scene (both `.nullify`) |
 
 `Show.unsentLineNoteBatches` groups unsent notes by actor (`LineNoteBatch`); `ReportsEngine/LineNoteEmail.swift` turns a batch into the email (HTML table), and `LineNotePDF.swift` draws the attached PDF as a ruled landscape table with the header repeated per page (Decision 67). `AppUI/ReportSending.swift` holds the shared Mail code: `MailComposer` (iPad) and `MacMail` (Mac, Decision 46).
@@ -78,6 +78,15 @@ Every drag is measured in the page's named coordinate space (`MarkerGeometry.spa
 Keyboard shortcuts L and B (Decision 73) are hidden buttons in `ScriptReaderView`. A `PointerTracker` (a plain class, deliberately not observed so hovering doesn't redraw the page) remembers where the pointer is over the page, so the note or dot can be created at the pointer.
 
 On iPad, `AppUI/PageTouches.swift` adds two UIKit gesture recognizers (via `UIGestureRecognizerRepresentable`): `TouchSpot` notes where a long press rests without claiming the touch (a SwiftUI `SpatialEventGesture` there blocked scrolling and pinch-zoom), `PagePinch` zooms with two fingers (a SwiftUI `MagnifyGesture` on the scroll view never fired on iPad; the Mac keeps it for the trackpad), and `PageSwipe` turns pages with a one-finger swipe, sharing touches with the scroll view but not with SwiftUI drags (Decision 80).
+
+## Handwriting (F-002, Decisions 81–82)
+
+`AppUI/HandwritingCanvas.swift` (iPad only) holds the Write-mode layer.
+
+- **The layer:** a clear `PKCanvasView` with `drawingPolicy = .pencilOnly`, drawn on top of the page by `ScriptPageView` when `onHandwriting` is set. Fingers still reach the page's scroll view, because gesture recognizers on ancestor views see every touch. While the layer is up, `InkCanvasView` restricts the scroll view's pan to finger touches and turns off its touch delay, so the Pencil draws instead of scrolling. Both settings are restored when the layer goes away.
+- **When a note is made:** each stroke's end starts a 1.5 s wait. A new stroke cancels the wait. When the wait runs out, the ink is handed over and the layer is cleared. The layer is rebuilt per page (`.id(pageIndex)`), and taking it down hands over any unfinished ink. The handler captures its page index when it's created, so ink always lands on the page it was written on.
+- **Ink format:** ink is scaled to page points before it's handed over, because `PKStrokeRecognizer` expects writing sized as on printed paper.
+- **Making the dot:** `ScriptReaderView.addHandwriting` creates the `BlockingDot` immediately, where the first stroke started (Decision 89), and stores the ink in `inkData` (`PKDrawing` data, external storage). It then reads the text in a background task (`Handwriting.read`) and applies `Show.characterAndNote(from:)`. There is no confirmation step (Decision 81). The editor shows the stored ink beside the editable note.
 
 ## Calling view
 

@@ -27,6 +27,8 @@ struct ScriptPageView: View {
     /// Receives the pointer position (0–1) while it's over the page, for the L and B shortcuts. Not observed, so
     /// moving the pointer doesn't redraw anything.
     var pointer: PointerTracker?
+    /// Write mode (iPad, Decision 81): the Pencil writes on the page and each pause hands over the ink; `nil` = off.
+    var onHandwriting: ((HandwrittenInk) -> Void)?
 
     @State private var image: PlatformImage?
     /// The blocking dot or margin note being dragged, so it follows the finger before it's saved.
@@ -101,6 +103,14 @@ struct ScriptPageView: View {
                 if !isCalling {
                     blockingLayer(size: geo.size, location: location)
                 }
+                #if os(iOS)
+                if let onHandwriting {
+                    // On top of everything, so the Pencil writes instead of dragging; a new canvas per page, so
+                    // turning the page finishes what was written on the old one.
+                    HandwritingCanvas(pageSize: size, onInk: onHandwriting)
+                        .id(pageIndex)
+                }
+                #endif
             }
             // Drags are measured against the page, which stays still, not against the marker being moved.
             .coordinateSpace(.named(MarkerGeometry.space))
