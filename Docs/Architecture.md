@@ -30,7 +30,7 @@ All three are folders in one app target for now. If they ever need stricter boun
 | `Report` timer fields | The running break timer (Decision 77), saved on the rehearsal report | timerPhaseRaw → `TimerPhase` ("" = not running), timerRehearsalStart, timerWorkStart, timerBreakStart, timerExtended |
 | `DepartmentNote` | One report section's typed notes | sectionKey (from `ReportTemplate`), text |
 | `ShowCharacter` | A role in the play (Decision 49) | name, actor (cast `Contact`, optional), colorRaw → `BlockingColor` |
-| `BlockingDot` | A stage-position dot on a script page (F-003) | location (`ScriptLocation`; its lineText is the tied line), stageAreaRaw → `StageArea` ("" = none), character (`.nullify`, Decision 60), enters/entersFrom, exits/exitsTo, crosses/crossesTo, postureRaw → `Posture` (Decision 71) |
+| `BlockingDot` | A stage-position dot on a script page (F-003) | location (`ScriptLocation`; its lineText is the tied line), stageAreaRaw → `StageArea` ("" = none), character (`.nullify`, Decision 60), enters/entersFrom, exits/exitsTo, crosses/crossesTo, postureRaw → `Posture` (Decision 71), note (handwritten or typed text), inkData (original Pencil ink, external storage; Decision 81) |
 | `LineNote` | A line note (F-014, Decision 62) | location, typeRaw → `LineNoteType` (D, A, P, S, R, Rv, L), details, correctLine, date, actorReviewed, sentAt, character, scene (both `.nullify`) |
 
 `Show.unsentLineNoteBatches` groups unsent notes by actor (`LineNoteBatch`); `ReportsEngine/LineNoteEmail.swift` turns a batch into the email (HTML table), and `LineNotePDF.swift` draws the attached PDF as a ruled landscape table with the header repeated per page (Decision 67). `AppUI/ReportSending.swift` holds the shared Mail code: `MailComposer` (iPad) and `MacMail` (Mac, Decision 46).
@@ -79,6 +79,15 @@ Keyboard shortcuts L and B (Decision 73) are hidden buttons in `ScriptReaderView
 
 On iPad, `AppUI/PageTouches.swift` adds two UIKit gesture recognizers (via `UIGestureRecognizerRepresentable`): `TouchSpot` notes where a long press rests without claiming the touch (a SwiftUI `SpatialEventGesture` there blocked scrolling and pinch-zoom), `PagePinch` zooms with two fingers (a SwiftUI `MagnifyGesture` on the scroll view never fired on iPad; the Mac keeps it for the trackpad), and `PageSwipe` turns pages with a one-finger swipe, sharing touches with the scroll view but not with SwiftUI drags (Decision 80).
 
+## Handwriting (F-002, Decisions 81–82)
+
+`AppUI/HandwritingCanvas.swift` (iPad only) holds the Write-mode layer.
+
+- **The layer:** a clear `PKCanvasView` with `drawingPolicy = .pencilOnly`, drawn on top of the page by `ScriptPageView` when `onHandwriting` is set. Fingers still reach the page's scroll view, because gesture recognizers on ancestor views see every touch. While the layer is up, `InkCanvasView` restricts the scroll view's pan to finger touches and turns off its touch delay, so the Pencil draws instead of scrolling. Both settings are restored when the layer goes away.
+- **When a note is made:** each stroke's end starts a 1.5 s wait. A new stroke cancels the wait. When the wait runs out, the ink is handed over and the layer is cleared. The layer is rebuilt per page (`.id(pageIndex)`), and taking it down hands over any unfinished ink. The handler captures its page index when it's created, so ink always lands on the page it was written on.
+- **Ink format:** ink is scaled to page points before it's handed over, because `PKStrokeRecognizer` expects writing sized as on printed paper.
+- **Making the dot:** `ScriptReaderView.addHandwriting` creates the `BlockingDot` immediately and stores the ink in `inkData` (`PKDrawing` data, external storage). It then reads the text in a background task (`Handwriting.read`) and applies `Show.characterAndNote(from:)`. There is no confirmation step (Decision 81). The editor shows the stored ink beside the editable note.
+
 ## Calling view
 
 Opens full screen on iPad (a large sheet on Mac). Dark mode is forced, page colors are inverted so there's no white page, and markers use larger type. Every control is in one bottom row of buttons at least 64 pt tall. There are no swipe or pinch gestures. Exiting asks for confirmation. The iPad screen stays awake while the view is open.
@@ -89,7 +98,7 @@ Opens full screen on iPad (a large sheet on Mac). Dark mode is forced, page colo
 
 `AppUI/BreakAlerts.swift` replaces the pending local notifications after every action; `AlertPresenter` makes them show with sound while the app is open. `AppUI/RehearsalTimerView.swift` redraws once a second from the saved state, so nothing is lost if the view closes or the app quits.
 
-`AppUI/BreakTimerBar.swift` is the minimized timer (Decisions 82–83). `RootView` puts it below the whole binder. A sheet covers that bar (and the keyboard can hide it), so every editor sheet adds its own with `.breakTimerBar()`; **new sheets should too**. The bar finds the running timer itself with a `Show` query, so nothing needs to be passed in, and it takes no space when no timer is running. System screens such as the Mail composer and file pickers can't show it.
+`AppUI/BreakTimerBar.swift` is the minimized timer (Decisions 83–84). `RootView` puts it below the whole binder, which includes the script reader in Write mode. Its height is fixed, so the page doesn't shift under the Pencil when the bar changes color. A sheet covers that bar (and the keyboard can hide it), so every editor sheet adds its own with `.breakTimerBar()`; **new sheets should too**. The bar finds the running timer itself with a `Show` query, so nothing needs to be passed in, and it takes no space when no timer is running. System screens such as the Mail composer and file pickers can't show it.
 
 When iCloud sync arrives, the timer state will sync too, but each device schedules its own alerts only when the timer is used on it.
 

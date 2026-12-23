@@ -1,8 +1,8 @@
 import SwiftUI
 import SwiftData
 
-/// The running break timer, minimized to a strip at the bottom of the screen (Decision 82). It takes no space
-/// when no timer is running. It grows and changes color when a break is near, due, or over, and stays that way
+/// The running break timer, minimized to a strip at the bottom of the screen (Decision 83). It takes no space
+/// when no timer is running. It changes color, with larger text, when a break is near, due, or over, and stays that way
 /// until the timer is updated, so a missed notification banner can't hide the end of a break.
 struct BreakTimerBar: View {
     /// Dark background with colored text, for the calling view.
@@ -54,8 +54,9 @@ struct BreakTimerBar: View {
                     if onOpen != nil { Image(systemName: "chevron.up").font(.subheadline.bold()) }
                 }
                 .font(needsAttention ? .title2.bold() : .headline)
-                .padding(.horizontal).padding(.vertical, needsAttention ? 14 : 10)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .padding(.horizontal)
+                // The same height in every state, so the script page doesn't shift while the Pencil is writing.
+                .frame(maxWidth: .infinity, minHeight: 56)
                 .foregroundStyle(isDimmed ? reading.stage.color : barTextColor(reading.stage))
                 .background(isDimmed || reading.stage == .working ? Color.black : reading.stage.color)
                 .contentShape(Rectangle())

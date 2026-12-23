@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import PencilKit
 
 // Blocking dots (M3 step 1). Dots are placed from the script reader (ScriptReaderView), drawn and
 // dragged on the page (ScriptPageView), and edited here.
@@ -42,14 +43,27 @@ struct BlockingDotEditor: View {
         let characters = dot.show?.sortedCharacters ?? []
         let offset = dot.show?.currentScript?.pageOffset ?? 0
         let places = dot.show?.blockingPlaces ?? StageArea.allCases.map(\.rawValue)
-        EditorSheet(title: isNew ? "New Blocking Dot" : "Edit Blocking Dot", isNew: isNew, canSave: dot.character != nil,
+        // A dot needs a character, unless it's a note: something written or typed is enough (Decision 81).
+        let hasNote = !dot.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || dot.inkData != nil
+        EditorSheet(title: isNew ? "New Blocking Dot" : "Edit Blocking Dot", isNew: isNew, canSave: dot.character != nil || hasNote,
                     delete: { context.delete(dot) }) {
             Picker("Character", selection: $dot.character) {
-                Text("Choose…").tag(nil as ShowCharacter?)
+                Text(hasNote ? "None" : "Choose…").tag(nil as ShowCharacter?)
                 ForEach(characters) { Text($0.name).tag($0 as ShowCharacter?) }
             }
             .onChange(of: dot.character) { dot.character?.ensureBlockingColor() }
             if characters.isEmpty { Text("Add the play's characters in Characters first.").foregroundStyle(.secondary) }
+
+            Section {
+                TextField("Blocking in your own words", text: $dot.note, axis: .vertical)
+                if let ink = dot.inkData.flatMap(InkImage.init) {
+                    LabeledContent("What you wrote") { ink }
+                }
+            } header: {
+                Text("Note")
+            } footer: {
+                if dot.inkData != nil { Text("Read from your handwriting. If it was misread, fix the text here.") }
+            }
 
             Section {
                 MovementRow(title: "Enters", prompt: "From where (e.g. SL door)", isOn: $dot.enters, place: $dot.entersFrom, places: places)
@@ -78,6 +92,25 @@ struct BlockingDotEditor: View {
                 }
             }
         }
+    }
+}
+
+/// The original Pencil ink of a handwritten note, drawn dark on white so it reads in dark mode too.
+private struct InkImage: View {
+    let image: PlatformImage
+
+    init?(data: Data) {
+        guard let drawing = try? PKDrawing(data: data), !drawing.strokes.isEmpty else { return nil }
+        image = drawing.image(from: drawing.bounds.insetBy(dx: -4, dy: -4), scale: 2)
+    }
+
+    var body: some View {
+        Image(platformImage: image)
+            .resizable().scaledToFit()
+            .frame(maxWidth: 320, maxHeight: 120)
+            .padding(4)
+            .background(.white, in: .rect(cornerRadius: 6))
+            .accessibilityLabel("Your handwriting")
     }
 }
 
@@ -188,7 +221,8 @@ struct BlockingListView: View {
                     HStack(alignment: .firstTextBaseline) {
                         Circle().fill(dot.character?.blockingColor?.color ?? .gray).frame(width: 12, height: 12)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(dot.character?.name ?? "No character").font(.headline)
+                            Text(dot.character?.name ?? (dot.note.isEmpty && dot.inkData == nil ? "No character" : "Note"))
+                                .font(.headline)
                             let details = dot.details(short: false)
                             if !details.isEmpty { Text(details.joined(separator: " · ")).font(.subheadline) }
                             Text(PageNumbering.label(pdfIndex: dot.location.pageIndex, offset: offset)).font(.subheadline)
