@@ -30,7 +30,7 @@ All three are folders in one app target for now. If they ever need stricter boun
 | `Report` timer fields | The running break timer (Decision 77), saved on the rehearsal report | timerPhaseRaw → `TimerPhase` ("" = not running), timerRehearsalStart, timerWorkStart, timerBreakStart, timerExtended |
 | `DepartmentNote` | One report section's typed notes | sectionKey (from `ReportTemplate`), text |
 | `ShowCharacter` | A role in the play (Decision 49) | name, actor (cast `Contact`, optional), colorRaw → `BlockingColor` |
-| `BlockingDot` | A stage-position dot on a script page (F-003) | location (`ScriptLocation`; its lineText is the tied line), stageAreaRaw → `StageArea` ("" = none), character (`.nullify`, Decision 60), enters/entersFrom, exits/exitsTo, crosses/crossesTo, postureRaw → `Posture` (Decision 71) |
+| `BlockingDot` | A stage-position dot on a script page (F-003) | location (`ScriptLocation`; its lineText is the tied line), noteY (height of the margin note, nil = level with the dot, Decision 85), stageAreaRaw → `StageArea` ("" = none), character (`.nullify`, Decision 60), enters/entersFrom, exits/exitsTo, crosses/crossesTo, postureRaw → `Posture` (Decision 71) |
 | `LineNote` | A line note (F-014, Decision 62) | location, typeRaw → `LineNoteType` (D, A, P, S, R, Rv, L), details, correctLine, date, actorReviewed, sentAt, character, scene (both `.nullify`) |
 
 `Show.unsentLineNoteBatches` groups unsent notes by actor (`LineNoteBatch`); `ReportsEngine/LineNoteEmail.swift` turns a batch into the email (HTML table), and `LineNotePDF.swift` draws the attached PDF as a ruled landscape table with the header repeated per page (Decision 67). `AppUI/ReportSending.swift` holds the shared Mail code: `MailComposer` (iPad) and `MacMail` (Mac, Decision 46).

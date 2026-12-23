@@ -57,6 +57,21 @@ enum PageGeometry {
         return text?.isEmpty == false ? text : nil
     }
 
+    /// Left margin width (0–1) for pages with no readable text, such as scans.
+    static let defaultLeftMargin: CGFloat = 0.15
+
+    /// Width of the blank strip left of the page's text (0–1), where blocking notes go. Kept between 12% and 25%
+    /// of the page, so notes stay readable on a tight page and don't spread out on a title page.
+    static func leftMargin(of page: PDFPage) -> CGFloat {
+        let box = page.bounds(for: .cropBox)
+        guard page.rotation % 360 == 0, box.width > 0,
+              let textStart = page.selection(for: box)?.selectionsByLine()
+                  .filter({ $0.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false })
+                  .map({ $0.bounds(for: page).minX }).min()
+        else { return defaultLeftMargin }
+        return min(max((textStart - box.minX) / box.width, 0.12), 0.25)
+    }
+
     /// Renders a page to an image `pointWidth` points wide (about 2048 px on a Retina screen,
     /// sharp up to roughly 2x zoom).
     static func render(_ page: PDFPage, pointWidth: CGFloat = 1024) -> PlatformImage {

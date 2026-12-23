@@ -29,8 +29,12 @@ struct ScriptPageView: View {
     var pointer: PointerTracker?
 
     @State private var image: PlatformImage?
-    /// The dot being dragged and how far it has moved, so it follows the finger before it's saved.
-    @State private var drag: (dot: PersistentIdentifier, offset: CGSize)?
+    /// The blocking dot or margin note being dragged, so it follows the finger before it's saved.
+    @State private var blockingDrag: BlockingDrag?
+    /// Measured size of each margin note, used to space notes apart and to start their lines at the right edge.
+    @State private var noteSizes: [PersistentIdentifier: CGSize] = [:]
+    /// Width of this page's left margin (0–1), where blocking notes are kept.
+    @State private var margin = PageGeometry.defaultLeftMargin
     /// The marker part being dragged and how far, so it follows the finger before it's saved.
     @State private var markerDrag: (id: String, part: MarkerPart, translation: CGSize)?
     /// Last pointer or touch position on the page, so the context menu knows where it was opened.
@@ -95,31 +99,95 @@ struct ScriptPageView: View {
                 }
                 markerLayer(size: geo.size, location: location)
                 if !isCalling {
-                    ForEach(show.blockingDots(onPage: pageIndex)) { dot in
-                        let offset = drag?.dot == dot.persistentModelID ? drag?.offset ?? .zero : .zero
-                        let point = CGPoint(x: dot.location.x * geo.size.width + offset.width,
-                                            y: dot.location.y * geo.size.height + offset.height)
-                        BlockingDotView(dot: dot)
-                            .position(point)
-                            .allowsHitTesting(onEditDot != nil)
-                            .onTapGesture { onEditDot?(dot) }
-                            .highPriorityGesture(DragGesture(minimumDistance: 3, coordinateSpace: .named(MarkerGeometry.space))
-                                .onChanged { drag = (dot.persistentModelID, $0.translation) }
-                                .onEnded { value in
-                                    drag = nil
-                                    // Keep the dot on the page, then re-read the line it now sits on.
-                                    let end = CGPoint(x: dot.location.x * geo.size.width + value.translation.width,
-                                                      y: dot.location.y * geo.size.height + value.translation.height)
-                                    onMoveDot?(dot, location(CGPoint(x: min(max(end.x, 0), geo.size.width),
-                                                                     y: min(max(end.y, 0), geo.size.height))))
-                                })
-                    }
+                    blockingLayer(size: geo.size, location: location)
                 }
             }
             // Drags are measured against the page, which stays still, not against the marker being moved.
             .coordinateSpace(.named(MarkerGeometry.space))
         }
-        .task(id: pageIndex) { image = PageGeometry.render(page) }
+        .task(id: pageIndex) {
+            image = PageGeometry.render(page)
+            margin = PageGeometry.leftMargin(of: page)
+        }
+    }
+
+    /// Blocking: the words locked to the left margin, a small dot at the exact spot, and a line joining them
+    /// (Decision 85). Dragging the dot leaves the note where it is; a note only slides up and down the margin.
+    @ViewBuilder
+    private func blockingLayer(size: CGSize, location: @escaping (CGPoint) -> ScriptLocation) -> some View {
+        let spots = blockingSpots(in: size)
+        let noteWidth = max(margin * size.width - BlockingLayout.inset, 0)
+        ForEach(spots) { spot in
+            Path { path in
+                path.move(to: CGPoint(x: BlockingLayout.inset + spot.noteSize.width, y: spot.noteY))
+                path.addLine(to: spot.point)
+            }
+            // See-through, so a line level with its note doesn't look like crossed-out text.
+            .stroke(spot.dot.color.opacity(0.5), lineWidth: 1)
+            .allowsHitTesting(false)
+        }
+        ForEach(spots) { spot in
+            BlockingNoteView(dot: spot.dot)
+                .onGeometryChange(for: CGSize.self, of: { $0.size }) { noteSizes[spot.id] = $0 }
+                .frame(maxWidth: noteWidth, alignment: .leading)
+                .position(x: BlockingLayout.inset + noteWidth / 2, y: spot.noteY)
+                .allowsHitTesting(onEditDot != nil)
+                .onTapGesture { onEditDot?(spot.dot) }
+                .highPriorityGesture(blockingDragGesture(spot, .label, size: size, location: location))
+        }
+        ForEach(spots) { spot in
+            BlockingDotView(dot: spot.dot)
+                .position(spot.point)
+                .allowsHitTesting(onEditDot != nil)
+                .onTapGesture { onEditDot?(spot.dot) }
+                .highPriorityGesture(blockingDragGesture(spot, .point, size: size, location: location))
+        }
+    }
+
+    /// Where each dot and its margin note are drawn, including any drag in progress.
+    private func blockingSpots(in size: CGSize) -> [BlockingSpot] {
+        let dots = show.blockingDots(onPage: pageIndex)
+        let sizes = dots.map { noteSizes[$0.persistentModelID] ?? CGSize(width: margin * size.width - BlockingLayout.inset, height: 22) }
+        let centers = dots.map { dot -> Double in
+            if let drag = blockingDrag, drag.id == dot.persistentModelID, drag.part == .label { return drag.current.y }
+            return dot.preferredNoteY * size.height
+        }
+        let noteYs = BlockingMargin.stack(centers: centers, heights: sizes.map { Double($0.height) }, pageHeight: size.height)
+        return dots.indices.map { i in
+            var point = CGPoint(x: dots[i].location.x * size.width, y: dots[i].location.y * size.height)
+            if let drag = blockingDrag, drag.id == dots[i].persistentModelID, drag.part == .point { point = drag.current }
+            return BlockingSpot(dot: dots[i], point: keepOutOfMargin(point, in: size), noteY: noteYs[i], noteSize: sizes[i])
+        }
+    }
+
+    /// Keeps a dot on the page and just clear of the margin, so it never hides under the notes.
+    private func keepOutOfMargin(_ point: CGPoint, in size: CGSize) -> CGPoint {
+        CGPoint(x: min(max(point.x, margin * size.width + BlockingLayout.dotClearance), size.width),
+                y: min(max(point.y, 0), size.height))
+    }
+
+    private func blockingDragGesture(_ spot: BlockingSpot, _ part: MarkerPart, size: CGSize,
+                                     location: @escaping (CGPoint) -> ScriptLocation) -> some Gesture {
+        /// The drag so far. It starts from where the dot or note is drawn, which is remembered for the whole drag
+        /// because `spot` follows the finger.
+        func dragged(_ value: DragGesture.Value) -> BlockingDrag {
+            var start = part == .point ? spot.point : CGPoint(x: 0, y: spot.noteY)
+            if let drag = blockingDrag, drag.id == spot.id, drag.part == part, drag.touchedAt == value.startLocation {
+                start = drag.start
+            }
+            return BlockingDrag(id: spot.id, part: part, touchedAt: value.startLocation, start: start, translation: value.translation)
+        }
+        return DragGesture(minimumDistance: 3, coordinateSpace: .named(MarkerGeometry.space))
+            .onChanged { blockingDrag = dragged($0) }
+            .onEnded { value in
+                let end = dragged(value).current
+                blockingDrag = nil
+                if part == .point {
+                    onMoveDot?(spot.dot, location(keepOutOfMargin(end, in: size))) // re-reads the line it's now on
+                } else {
+                    spot.dot.noteY = Double(min(max(end.y / size.height, 0), 1)) // up and down only
+                }
+            }
     }
 
     /// Cue, French scene, and act/scene markers: a small dot at the exact point, the label beside it or dragged
@@ -247,6 +315,35 @@ struct ScriptPageView: View {
 
 /// Which part of a marker is being dragged.
 enum MarkerPart { case label, point }
+
+private enum BlockingLayout {
+    /// Space between the page's left edge and the margin notes.
+    static let inset: CGFloat = 4
+    /// How far right of the margin a dot's center stays.
+    static let dotClearance: CGFloat = 8
+}
+
+/// Where one blocking dot and its margin note are drawn.
+private struct BlockingSpot: Identifiable {
+    let dot: BlockingDot
+    let point: CGPoint
+    /// Vertical center of the margin note.
+    let noteY: CGFloat
+    let noteSize: CGSize
+    var id: PersistentIdentifier { dot.persistentModelID }
+}
+
+/// A blocking dot (`.point`) or margin note (`.label`) being dragged.
+private struct BlockingDrag {
+    let id: PersistentIdentifier
+    let part: MarkerPart
+    /// Where the finger went down, which tells one drag from the next.
+    let touchedAt: CGPoint
+    /// Where the dot or note was drawn when the drag began.
+    let start: CGPoint
+    let translation: CGSize
+    var current: CGPoint { CGPoint(x: start.x + translation.width, y: start.y + translation.height) }
+}
 
 private enum MarkerGeometry {
     /// Space between a marker's point and the start of its label.

@@ -17,7 +17,7 @@ struct ScriptReaderView: View {
             case .standby: "Tap where the standby is called."
             case .go: "Now tap where the GO is called. You can change pages first."
             case .sceneStart: "Tap where the French scene starts."
-            case .blockingDot: "Tap next to the line for the blocking dot."
+            case .blockingDot: "Tap the spot in the script where the blocking happens."
             case .lineNotes: "Line notes: tap each line that was missed."
             case .actSceneStart: "Tap where the act/scene starts."
             }
@@ -64,7 +64,7 @@ struct ScriptReaderView: View {
                                        onAddLineNote: { pendingNote = PendingLineNote(location: $0) },
                                        onAddActScene: { actSceneSpot = $0 },
                                        onEditDot: mode == .reading ? { editingDot = Editing(record: $0, isNew: false) } : nil,
-                                       onMoveDot: { $0.location = $1 },
+                                       onMoveDot: { $0.moveDot(to: $1) },
                                        onEditCue: mode == .reading ? { editingCue = $0 } : nil,
                                        pointer: pointer)
                             .frame(width: geo.size.width * clampZoom(zoom * pinch * touchPinch))

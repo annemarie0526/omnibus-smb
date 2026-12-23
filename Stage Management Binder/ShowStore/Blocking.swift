@@ -4,11 +4,14 @@ import SwiftData
 // Blocking dots (M3 step 1, F-003). Follows the CloudKit rules at the top of Models.swift.
 
 /// A stage-position dot on a script page: which character is where, at which line.
-/// Drawn as an overlay; the PDF is never modified.
+/// Drawn as an overlay; the PDF is never modified. The dot marks the spot; the written blocking sits in the
+/// page's left margin with a line to the dot (Decision 85).
 @Model final class BlockingDot {
     /// Where the dot sits on the page. Its `lineText` is the script line the dot is tied to,
     /// re-read whenever the dot is moved.
     var location = ScriptLocation()
+    /// How far down the page (0–1) the margin note was left; `nil` = level with the dot.
+    var noteY: Double?
     /// Raw value of `StageArea` (Decision 56); "" for none. Optional since Decision 71.
     var stageAreaRaw: String = ""
     /// `nil` if the character was deleted; the dot stays and shows as "No character" (Decision 60).
@@ -28,6 +31,15 @@ import SwiftData
     init(location: ScriptLocation, stageArea: StageArea? = nil) {
         self.location = location
         self.stageAreaRaw = stageArea?.rawValue ?? ""
+    }
+
+    /// Where the margin note wants to sit (0–1 down the page), before notes are spaced apart.
+    var preferredNoteY: Double { noteY ?? location.y }
+
+    /// Moves only the dot. The margin note stays at the height it already had.
+    func moveDot(to newLocation: ScriptLocation) {
+        noteY = preferredNoteY
+        location = newLocation
     }
 
     var stageArea: StageArea? {
@@ -58,9 +70,33 @@ import SwiftData
         return parts
     }
 
-    /// "Harpagon · ENT SL door · X DSL · SIT", as drawn beside the dot (Decision 71).
+    /// "Harpagon · ENT SL door · X DSL · SIT", as written in the margin (Decisions 71, 85).
     var pageLabel: String {
         ([character?.name ?? "No character"] + details(short: true)).joined(separator: " · ")
+    }
+}
+
+/// Spaces the blocking notes in a page's left margin so they never cover each other.
+nonisolated enum BlockingMargin {
+    static let gap: Double = 4
+
+    /// Takes each note's preferred center and its height, and returns the centers to draw at, in the same order.
+    /// Notes keep their top-to-bottom order: one that would overlap the note above is pushed down, and notes that
+    /// would run off the bottom are pushed back up. (Only a margin too full to hold every note can overlap.)
+    static func stack(centers: [Double], heights: [Double], pageHeight: Double) -> [Double] {
+        let order = centers.indices.sorted { (centers[$0], $0) < (centers[$1], $1) }
+        var tops = centers
+        var free = 0.0
+        for i in order {
+            tops[i] = max(centers[i] - heights[i] / 2, free)
+            free = tops[i] + heights[i] + gap
+        }
+        var limit = pageHeight
+        for i in order.reversed() {
+            tops[i] = max(min(tops[i], limit - heights[i]), 0)
+            limit = tops[i] - gap
+        }
+        return centers.indices.map { tops[$0] + heights[$0] / 2 }
     }
 }
 

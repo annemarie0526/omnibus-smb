@@ -4,31 +4,46 @@ import SwiftData
 // Blocking dots (M3 step 1). Dots are placed from the script reader (ScriptReaderView), drawn and
 // dragged on the page (ScriptPageView), and edited here.
 
-/// A dot on the script page: a colored circle centered on its location, with its shorthand beside it
-/// ("Harpagon · ENT SL door · X DSL · SIT", Decision 71).
+/// The small dot on the script page marking exactly where the blocking happens. The words are in the left margin
+/// (`BlockingNoteView`), joined to the dot by a line (Decision 85).
 struct BlockingDotView: View {
     let dot: BlockingDot
 
     var body: some View {
-        let color = dot.character?.blockingColor?.color ?? .gray
         Circle()
-            .fill(color)
-            .stroke(.white, lineWidth: 2)
-            .frame(width: 22, height: 22)
-            .overlay(alignment: .leading) {
-                Text(dot.pageLabel)
-                    .font(.caption.bold())
-                    .lineLimit(1).fixedSize()
-                    .foregroundStyle(color)
-                    .padding(.horizontal, 4)
-                    .background(.white.opacity(0.85), in: .rect(cornerRadius: 4))
-                    .offset(x: 26)
-            }
+            .fill(dot.color)
+            .stroke(.white, lineWidth: 1)
+            .frame(width: 10, height: 10)
+            // A larger invisible circle makes it easy to grab with a finger.
+            .frame(width: 32, height: 32)
+            .contentShape(Circle())
+            .accessibilityHidden(true) // The margin note speaks for both.
+    }
+}
+
+/// The written blocking in the page's left margin ("Harpagon · ENT SL door · X DSL · SIT"), wrapped to fit.
+struct BlockingNoteView: View {
+    let dot: BlockingDot
+
+    var body: some View {
+        Text(dot.pageLabel)
+            .font(.caption.bold())
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .foregroundStyle(dot.color)
+            .padding(.horizontal, 4).padding(.vertical, 2)
+            .background(.white.opacity(0.9), in: .rect(cornerRadius: 4))
+            .overlay(RoundedRectangle(cornerRadius: 4).stroke(dot.color, lineWidth: 1))
             .contentShape(Rectangle())
             .accessibilityElement()
             .accessibilityLabel((["Blocking: \(dot.character?.name ?? "No character")"] + dot.details(short: false)).joined(separator: ", "))
             .accessibilityAddTraits(.isButton)
     }
+}
+
+extension BlockingDot {
+    /// The character's blocking color; gray with no character.
+    var color: Color { character?.blockingColor?.color ?? .gray }
 }
 
 /// Edits a dot: character (required), then any of stage area, enters, crosses, sits/stands, exits (all optional,

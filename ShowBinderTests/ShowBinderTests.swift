@@ -826,6 +826,30 @@ func makePDF(lines: [String], password: String? = nil) throws -> Data {
         #expect(show.blockingDots(onPage: 2) == [early, late])
     }
 
+    @Test func movingADotLeavesItsMarginNoteInPlace() throws {
+        let dot = show.addBlockingDot(at: ScriptLocation(pageIndex: 0, x: 0.4, y: 0.3), in: context)
+        #expect(dot.noteY == nil && dot.preferredNoteY == 0.3) // starts level with the dot
+        dot.moveDot(to: ScriptLocation(pageIndex: 0, x: 0.6, y: 0.5, lineText: "New line"))
+        dot.moveDot(to: ScriptLocation(pageIndex: 0, x: 0.7, y: 0.6, lineText: "Newer line"))
+        try context.save()
+        let fresh = try #require(try ModelContext(container).fetch(FetchDescriptor<BlockingDot>()).first)
+        #expect(fresh.preferredNoteY == 0.3)
+        #expect(fresh.location.y == 0.6 && fresh.location.lineText == "Newer line")
+    }
+
+    @Test func marginNotesNeverCoverEachOther() {
+        // Room for everyone: nothing moves.
+        #expect(BlockingMargin.stack(centers: [100, 200], heights: [20, 20], pageHeight: 800) == [100, 200])
+        // Same height on the page: the second is pushed below the first.
+        #expect(BlockingMargin.stack(centers: [100, 100], heights: [20, 40], pageHeight: 800) == [100, 134])
+        // Results come back in the order given, not top to bottom.
+        #expect(BlockingMargin.stack(centers: [105, 100], heights: [20, 20], pageHeight: 800) == [124, 100])
+        // At the bottom of the page, notes are pushed up instead of off the page; at the top, down.
+        #expect(BlockingMargin.stack(centers: [790, 795], heights: [20, 20], pageHeight: 800) == [766, 790])
+        #expect(BlockingMargin.stack(centers: [0], heights: [20], pageHeight: 800) == [10])
+        #expect(BlockingMargin.stack(centers: [], heights: [], pageHeight: 800).isEmpty)
+    }
+
     @Test func stageAreaIsOptional() {
         let dot = show.addBlockingDot(at: ScriptLocation(), in: context)
         #expect(dot.stageArea == nil)
