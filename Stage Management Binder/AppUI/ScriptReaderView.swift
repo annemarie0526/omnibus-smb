@@ -18,7 +18,7 @@ struct ScriptReaderView: View {
             case .standby: "Tap where the standby is called."
             case .go: "Now tap where the GO is called. You can change pages first."
             case .sceneStart: "Tap where the French scene starts."
-            case .blockingDot: "Tap next to the line for the blocking dot."
+            case .blockingDot: "Tap the spot in the script where the blocking happens."
             case .lineNotes: "Line notes: tap each line that was missed."
             case .actSceneStart: "Tap where the act/scene starts."
             }
@@ -67,7 +67,7 @@ struct ScriptReaderView: View {
                                        onAddLineNote: { pendingNote = PendingLineNote(location: $0) },
                                        onAddActScene: { actSceneSpot = $0 },
                                        onEditDot: mode == .reading ? { editingDot = Editing(record: $0, isNew: false) } : nil,
-                                       onMoveDot: { $0.location = $1 },
+                                       onMoveDot: { $0.moveDot(to: $1) },
                                        onEditCue: mode == .reading ? { editingCue = $0 } : nil,
                                        pointer: pointer,
                                        // The page is captured now, so ink finished after a page turn lands on the
@@ -210,13 +210,12 @@ struct ScriptReaderView: View {
         editingDot = Editing(record: show.addBlockingDot(at: location, in: context), isNew: true)
     }
 
-    /// Turns handwriting into a blocking note right away, with no confirmation (Decision 81). The dot goes just left
-    /// of where the writing started, tied to that line; the ink is kept. The text is read in the background: a first
-    /// word naming a character ("HARP X DSL") links that character and is dropped from the note.
+    /// Turns handwriting into a blocking note right away, with no confirmation (Decision 81). The dot goes
+    /// where the first stroke started, tied to that line, and the text goes in the margin (Decision 91); the ink is
+    /// kept. The text is read in the background: a first word naming a character ("HARP X DSL") links that character
+    /// and is dropped from the note.
     private func addHandwriting(_ ink: HandwrittenInk, page: PDFPage, pageIndex: Int) {
-        let width = PageGeometry.displaySize(of: page).width
-        let spot = CGPoint(x: max(ink.bounds.minX - 14 / width, 0), y: min(max(ink.bounds.midY, 0), 1))
-        let dot = show.addBlockingDot(at: PageGeometry.location(normalized: spot, on: page, pageIndex: pageIndex), in: context)
+        let dot = show.addBlockingDot(at: PageGeometry.location(normalized: ink.start, on: page, pageIndex: pageIndex), in: context)
         dot.inkData = ink.drawing.dataRepresentation()
         #if os(iOS)
         Task {

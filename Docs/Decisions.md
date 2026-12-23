@@ -2,6 +2,16 @@
 
 Newest first. "Owner" means AnneMarie Giannandrea.
 
+## 2026-12-23 — Blocking in the margin
+
+| # | Decision | By |
+|---|---|---|
+| 85 | Written blocking stays locked to the **left margin** of the script page. A small **dot** marks the spot where the blocking was placed; it can be dragged anywhere in the script, and a thin callout line joins it to its note. | Owner |
+| 86 | Details of 85: dragging the dot leaves the note where it is (as with cue callouts, Decision 70). A note can be dragged up and down the margin but never out of it. Notes wrap to the width of the page's own margin (measured from the script's text, 12–25% of the page; 15% on scans) and move apart so they don't cover each other. Dots stay just right of the margin. Existing blocking moves to the margin automatically, with nothing re-entered. | Claude |
+| 87 | If a dot is moved past another dot, so its action now happens before or after a different one, the margin notes reorder to match when the dot is dropped. Otherwise the note stays put, as in 86. | Owner |
+| 88 | Details of 87: the order is page, then line, then left to right along the line, and the Blocking list uses it too. The moved note goes level with its dot. A note can't be dragged past the notes before or after it, since that would contradict the script. | Claude |
+| 91 | Handwritten blocking works the same way: once read, the text goes to the left margin, and the dot marks where the first Pencil stroke started. This replaces "a blocking dot just left of the writing" in 81, which tied a note written over several lines to its middle line. | Owner (Claude: first stroke) |
+
 ## 2026-12-23 — Break timer always visible
 
 | # | Decision | By |

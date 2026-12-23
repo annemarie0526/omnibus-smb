@@ -5,10 +5,10 @@ import PencilKit
 // becomes a blocking note at that spot once the Pencil pauses. The ink is kept with the note; the PDF is never touched.
 
 /// One finished piece of handwriting: the ink in page points (as if written on the printed page, which is what the
-/// recognizer expects), and where it sits on the page (0–1).
+/// recognizer expects), and where on the page the writing started (0–1).
 struct HandwrittenInk {
     let drawing: PKDrawing
-    let bounds: CGRect
+    let start: CGPoint
 }
 
 #if os(iOS)
@@ -81,11 +81,12 @@ struct HandwritingCanvas: UIViewRepresentable {
             guard let canvas, !canvas.drawing.strokes.isEmpty, canvas.bounds.width > 0 else { return }
             let scale = pageSize.width / canvas.bounds.width
             let drawing = canvas.drawing.transformed(using: CGAffineTransform(scaleX: scale, y: scale))
-            let box = drawing.bounds
-            let bounds = CGRect(x: box.minX / pageSize.width, y: box.minY / pageSize.height,
-                                width: box.width / pageSize.width, height: box.height / pageSize.height)
+            // The left edge of the first stroke, at its middle height, so writing that runs onto more lines is still
+            // tied to the line it started on.
+            let first = drawing.strokes[0].renderBounds
+            let start = CGPoint(x: first.minX / pageSize.width, y: first.midY / pageSize.height)
             canvas.drawing = PKDrawing()
-            onInk?(HandwrittenInk(drawing: drawing, bounds: bounds))
+            onInk?(HandwrittenInk(drawing: drawing, start: start))
         }
     }
 }
