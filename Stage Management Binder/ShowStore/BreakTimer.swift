@@ -146,7 +146,7 @@ extension Report {
         }
     }
 
-    /// The short text in the minimized timer bar (Decision 83), shown next to the clock.
+    /// The short text in the minimized timer bar (Decision 89), shown next to the clock.
     func barCaption(_ reading: TimerReading) -> String {
         let minutes = breakPlan.breakMinutes
         return switch reading.stage {

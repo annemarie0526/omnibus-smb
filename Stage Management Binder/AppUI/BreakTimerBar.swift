@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-/// The running break timer, minimized to a strip at the bottom of the screen (Decision 83). It takes no space
+/// The running break timer, minimized to a strip at the bottom of the screen (Decision 89). It takes no space
 /// when no timer is running. It changes color, with larger text, when a break is near, due, or over, and stays that way
 /// until the timer is updated, so a missed notification banner can't hide the end of a break.
 struct BreakTimerBar: View {

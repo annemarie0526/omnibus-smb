@@ -98,7 +98,7 @@ Opens full screen on iPad (a large sheet on Mac). Dark mode is forced, page colo
 
 `AppUI/BreakAlerts.swift` replaces the pending local notifications after every action; `AlertPresenter` makes them show with sound while the app is open. `AppUI/RehearsalTimerView.swift` redraws once a second from the saved state, so nothing is lost if the view closes or the app quits.
 
-`AppUI/BreakTimerBar.swift` is the minimized timer (Decisions 83–84). `RootView` puts it below the whole binder, which includes the script reader in Write mode. Its height is fixed, so the page doesn't shift under the Pencil when the bar changes color. A sheet covers that bar (and the keyboard can hide it), so every editor sheet adds its own with `.breakTimerBar()`; **new sheets should too**. The bar finds the running timer itself with a `Show` query, so nothing needs to be passed in, and it takes no space when no timer is running. System screens such as the Mail composer and file pickers can't show it.
+`AppUI/BreakTimerBar.swift` is the minimized timer (Decisions 89–90). `RootView` puts it below the whole binder, which includes the script reader in Write mode. Its height is fixed, so the page doesn't shift under the Pencil when the bar changes color. A sheet covers that bar (and the keyboard can hide it), so every editor sheet adds its own with `.breakTimerBar()`; **new sheets should too**. The bar finds the running timer itself with a `Show` query, so nothing needs to be passed in, and it takes no space when no timer is running. System screens such as the Mail composer and file pickers can't show it.
 
 When iCloud sync arrives, the timer state will sync too, but each device schedules its own alerts only when the timer is used on it.
 
